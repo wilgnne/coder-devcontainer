@@ -1,6 +1,10 @@
 terraform {
   required_version = ">= 1.5"
   required_providers {
+    external = {
+      source  = "hashicorp/external"
+      version = "~> 2.3"
+    }
     coder = {
       source  = "coder/coder"
       version = "~> 2.20.0"
@@ -48,12 +52,26 @@ resource "coder_agent" "main" {
   arch = data.coder_provisioner.me.arch
 }
 
+data "external" "storage" {
+  program = ["sh", "./storage.sh"]
+}
+
+resource "terraform_data" "storage" {
+  input = data.external.storage.result.root
+  lifecycle {
+    ignore_changes = [input]
+  }
+}
+
 locals {
-  root = "/tank/docker/coder-workspaces"
+  root = terraform_data.storage.output
   runner = {
-    Image = "local/coder-repo-runner:v4"
+    Image = "local/coder-repo-runner:v5"
     Tty   = true
-    Env   = ["WORKSPACE_ID=${data.coder_workspace.me.id}"]
+    Env = [
+      "WORKSPACE_ID=${data.coder_workspace.me.id}",
+      "WORKSPACE_STORAGE_ROOT=${local.root}"
+    ]
     HostConfig = {
       Mounts = [
         { Type = "bind", Source = local.root, Target = local.root },

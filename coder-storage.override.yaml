@@ -1,0 +1,4 @@
+services:
+  coder:
+    environment:
+      WORKSPACE_STORAGE_ROOT: "${WORKSPACE_STORAGE_ROOT:-}"

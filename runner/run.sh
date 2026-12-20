@@ -1,10 +1,11 @@
 #!/bin/bash
 set -euo pipefail
-base="/tank/docker/coder-workspaces/$WORKSPACE_ID"
+root="${WORKSPACE_STORAGE_ROOT:-/tank/docker/coder-workspaces}"
+base="$root/$WORKSPACE_ID"
 project="coder-${WORKSPACE_ID}"
 export COMPOSE_PROJECT_NAME="$project"
 label="coder.direct.workspace=$WORKSPACE_ID"
-if [[ "$1" == start && $(stat -f -c %T /tank/docker/coder-workspaces) != zfs ]]; then
+if [[ "$1" == start && $(stat -f -c %T "$root") != zfs ]]; then
   echo "O armazenamento dos workspaces requer ZFS montado." >&2
   exit 1
 fi
