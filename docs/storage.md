@@ -54,7 +54,7 @@ The template maps ordinary Compose named volumes and named Dev Container mounts 
 The runner needs the entire root at the same absolute path the daemon sees. A project normally receives its own checkout and declared mounts. The generated Compose override lives outside the checkout.
 
 ```mermaid
-flowchart LR
+flowchart TB
   C["Provisioner"] -->|Docker API| D["Docker Engine"]
   D --> R["Runner"]
   subgraph H["Host storage"]

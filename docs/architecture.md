@@ -101,7 +101,7 @@ flowchart TB
 If the agent never connects, start with the build log. After startup, use the source tabs to inspect one part of the build. The startup script separately checks the working directory, user and available devices.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph R["Temporary runner"]
     G["Git"] --> L["Filter and classify"]
     V["Volumes"] --> L

@@ -28,7 +28,7 @@ flowchart TB
 This would have moved storage off the root filesystem while keeping the nested daemon. The direct-host template instead runs the agent in the development container, leaving images and build caches with the host daemon.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph Z["ZFS / workspace UUID"]
     H["home/"]
     D["docker/"]
