@@ -13,27 +13,32 @@ Give Coder a Git URL and an optional branch or tag. The template clones the repo
 
 **Use a dedicated Docker host with trusted users and repositories.** Repository hooks can control the host through the Docker socket. Anyone who can change the checked-out code can affect later starts. Review [the security model](SECURITY.md) before installing.
 
-## Install v9
+## Install v10
 
 Tested on Linux with Coder 2.40.1. The template requires Terraform 1.5 or newer and pins provider selections in `.terraform.lock.hcl`. The runner includes Docker CLI, Compose, Git, Node.js and Dev Containers CLI 0.93.0.
 
 - Use a Linux Docker Engine that accepts API v1.47. The provisioner needs `sh`, `sed`, `curl` and permission to use `/var/run/docker.sock`.
-- Build the runner on the same daemon that will run the workspaces. Keep each workspace on the same host. Use matching provisioner and container architectures.
+- Use a Linux AMD64 host with access to GHCR. The template pulls `ghcr.io/wilgnne/coder-devcontainer-runner:v10` on demand and reuses the cached image. Keep each workspace on the same host. Use matching provisioner and container architectures.
 - Make the Coder access URL reachable from the runner and development containers. A loopback address inside a container points to that container.
 - Authenticate the Coder CLI against the intended deployment with template management permissions.
 
 Download the template and its checksum with GitHub CLI. Run these commands in a fresh directory.
 
 ```sh
-gh release download v9 --repo wilgnne/coder-devcontainer --pattern 'coder-devcontainer-v9.tar.gz*'
-sha256sum -c coder-devcontainer-v9.tar.gz.sha256
+gh release download v10 --repo wilgnne/coder-devcontainer --pattern 'coder-devcontainer-v10.tar.gz*'
+sha256sum -c coder-devcontainer-v10.tar.gz.sha256
 mkdir template
-tar -xzf coder-devcontainer-v9.tar.gz -C template
-docker build -t local/docker-devcontainer-host-runner:v9 template/runner
+tar -xzf coder-devcontainer-v10.tar.gz -C template
 coder templates push docker-devcontainer-host --directory template
 ```
 
 For private GitHub repositories, configure GitHub external authentication in Coder and append `--variable github_auth_id=YOUR_INTEGRATION_ID` to the push command. The token is used for the initial HTTPS clone from github.com. Configure developer credentials separately for later Git operations.
+
+### Runner distribution
+
+[GitHub Actions](.github/workflows/runner.yml) publishes the [runner image](https://github.com/wilgnne/coder-devcontainer/pkgs/container/coder-devcontainer-runner) to GHCR. Each template release selects a numbered tag. The provisioner checks the host daemon before creating the helper, including on stop and delete. A missing image is fetched through the Docker Engine API. No Docker CLI or registry login is needed inside Coder.
+
+Keep older local images while upgrading workspaces from v9 or earlier. Terraform can still use the old image during cleanup.
 
 ### Try a workspace
 
@@ -163,7 +168,7 @@ During provisioning, open the Coder build log. Once connected, the agent replays
 
 | Symptom | Check |
 | --- | --- |
-| Runner image missing | Compare the tag in `main.tf` with `docker image ls` on the provisioner's daemon. |
+| Runner image missing | Check registry connectivity on the Docker host with `docker pull ghcr.io/wilgnne/coder-devcontainer-runner:v10`. For offline hosts, preload that exact tag with Docker save/load. |
 | Agent offline | Check the access URL, architecture, executable `/tmp`, shell, `id` and `ln`. After an external container restart, stop and start through Coder. |
 | Wrong working directory | Check the Compose bind and `workspaceFolder`. Run `pwd -P` to resolve the agent symlink. |
 | Storage or volume conflict | Inspect the Volumes log and `docker volume inspect`. Verify the mount and back up the old location before migrating. |

@@ -4,6 +4,7 @@ Each numbered iteration has its own annotated Git tag and [downloadable template
 
 | Version | Change |
 | --- | --- |
+| [v10](https://github.com/wilgnne/coder-devcontainer/releases/tag/v10) | Publish the Linux AMD64 runner to GHCR and automatically pull it on cache misses. |
 | [v9](https://github.com/wilgnne/coder-devcontainer/releases/tag/v9) | Readable names for the runner, single container and Compose replicas. UUIDs remain stable across renames. |
 | v8 | Projects choose GPU and KVM access. |
 | v7 | Host directory fallback, write checks and the docker-devcontainer-host template name. |

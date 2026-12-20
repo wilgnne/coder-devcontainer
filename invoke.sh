@@ -8,6 +8,23 @@ if [ "${1:-}" = follow ]; then
   id=$(cat .runner-id)
   rm .runner-id
 else
+  # Use the image recorded in this request, including old destroy requests.
+  image=$(printf '%s' "$REQUEST" | sed -n 's/.*"Image":"\(ghcr\.io\/wilgnne\/coder-devcontainer-runner:v[0-9][0-9]*\)".*/\1/p')
+  if [ -n "$image" ]; then
+    images=http://localhost/v1.47/images
+    if ! api "$images/$image/json" >/dev/null 2>&1; then
+      echo "Baixando $image do GitHub Container Registry..." >&2
+      result=$(api -X POST "$images/create?fromImage=${image%:*}&tag=${image##*:}") || {
+        printf 'Falha ao baixar %s: %s\n' "$image" "$result" >&2
+        exit 1
+      }
+      # The pull endpoint can report an error in a successful HTTP stream.
+      if ! api "$images/$image/json" >/dev/null 2>&1; then
+        printf 'Imagem %s indisponível após download: %s\n' "$image" "$result" >&2
+        exit 1
+      fi
+    fi
+  fi
   # Older v6 workspaces keep their original volume. Never replace missing data.
   case "$REQUEST" in
     *'"Target":"__CODER_VOLUME_MOUNTPOINT__"'*)

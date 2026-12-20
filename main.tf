@@ -80,7 +80,7 @@ locals {
     BindOptions = { CreateMountpoint = local.root == local.default_root }
   }
   runner = {
-    Image    = "local/docker-devcontainer-host-runner:v9"
+    Image    = "ghcr.io/wilgnne/coder-devcontainer-runner:v10"
     Hostname = "${local.container_prefix}-runner"
     Tty      = true
     Env = [

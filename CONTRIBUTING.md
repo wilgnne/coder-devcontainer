@@ -21,3 +21,7 @@ For integration tests, use a disposable Coder deployment and dedicated Docker ho
 3. Stop and start. Verify markers, container names, labels and the absence of an idle runner.
 4. Delete the test workspace. Confirm the containers and project network are gone and data remains.
 5. Document the tested versions, expected results and any skipped cases in the pull request. Remove secrets and personal host details from logs.
+
+## Publishing the runner
+
+Changes to runner files or the workflow on main publish the main tag and a commit-specific tag. Manual runs are also available. For a release, update the numbered image tag in main.tf and the installation guides, then push the matching Git tag (for example, v11). Wait for the publish workflow and verify anonymous pulls before distributing the template. Keep release tags immutable. The host caches each version by tag.

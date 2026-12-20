@@ -12,16 +12,21 @@ O estado do Terraform fixa o destino na criação. Workspaces da v5 e v6 mantêm
 
 ## Publicação
 
-Para instalar em outro host ou reconstruir após alterar runner/, execute na raiz do pacote:
+A v10 usa a imagem pública `ghcr.io/wilgnne/coder-devcontainer-runner:v10` para Linux AMD64. O template consulta o Docker do host e baixa o auxiliar quando necessário. Mantenha as imagens locais de versões anteriores enquanto houver workspaces que dependam delas.
+
+Em uma pasta vazia, baixe e confira o pacote com a CLI do GitHub.
 
 ```sh
-docker build -t local/docker-devcontainer-host-runner:v9 runner
+gh release download v10 --repo wilgnne/coder-devcontainer --pattern 'coder-devcontainer-v10.tar.gz*'
+sha256sum -c coder-devcontainer-v10.tar.gz.sha256
+mkdir template
+tar -xzf coder-devcontainer-v10.tar.gz -C template
 ```
 
 O provisionador precisa de sh, sed e curl com acesso ao socket /var/run/docker.sock. O servidor do Coder deve ser alcançável pela URL configurada tanto no auxiliar quanto no contêiner final. Publique pelo CLI autenticado:
 
 ```sh
-coder templates push docker-devcontainer-host --directory .
+coder templates push docker-devcontainer-host --directory template
 ```
 
 Para repositórios privados do github.com, configure a integração GitHub no Coder e acrescente ao comando acima a opção --variable github_auth_id=ID_DA_INTEGRACAO. A autenticação destina-se ao clone inicial. As operações Git posteriores dentro do workspace precisam das credenciais do desenvolvedor.
