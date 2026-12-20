@@ -11,10 +11,12 @@ const logs = {
   git: { lines: [], bytes: 0, omitted: 0, limit: 32000 },
   devcontainer: { lines: [], bytes: 0, omitted: 0, limit: 160000 },
   docker: { lines: [], bytes: 0, omitted: 0, limit: 192000 },
+  volumes: { lines: [], bytes: 0, omitted: 0, limit: 32000 },
 };
 let stage = "git";
 
 function sourceFor(line) {
+  if (line.startsWith("[Volumes]")) return "volumes";
   if (line.startsWith("[Git]")) stage = "git";
   if (line.startsWith("[Docker]")) stage = "docker";
   if (line.startsWith("[Dev Containers]")) stage = "devcontainer";

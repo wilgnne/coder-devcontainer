@@ -4,6 +4,10 @@ base="/tank/docker/coder-workspaces/$WORKSPACE_ID"
 project="coder-${WORKSPACE_ID}"
 export COMPOSE_PROJECT_NAME="$project"
 label="coder.direct.workspace=$WORKSPACE_ID"
+if [[ "$1" == start && $(stat -f -c %T /tank/docker/coder-workspaces) != zfs ]]; then
+  echo "O armazenamento dos workspaces requer ZFS montado." >&2
+  exit 1
+fi
 mkdir -p "$base"
 exec 9>"$base/.lock"
 flock -w 60 9
@@ -82,8 +86,8 @@ export BUILDKIT_PROGRESS=plain COMPOSE_PROGRESS=plain
 config="$repo/.devcontainer/devcontainer.json"
 if [[ ! -f "$config" ]]; then config="$repo/.devcontainer.json"; fi
 if [[ ! -f "$config" ]]; then echo 'devcontainer.json ausente' >&2; exit 1; fi
-echo "[Dev Containers] devcontainer up ($config)"
 node /opt/coder/config.cjs "$config" "$state"
+echo "[Dev Containers] devcontainer up ($config)"
 devcontainer up --workspace-folder "$repo" --config "$config" \
   --override-config "$state/override.json" --id-label "$label" \
   --gpu-availability all --update-remote-user-uid-default never \
@@ -107,6 +111,8 @@ if [[ -f "$state/new-clone" ]]; then
 fi
 echo "[Docker] Contêineres deste workspace"
 containers | sort -u | xargs -r docker inspect --format '{{.Name}} | {{.Config.Image}} | {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}'
+mapfile -t workspace_ids < <(containers | sort -u)
+node /opt/coder/volumes.cjs "$state" "${workspace_ids[@]}"
 echo "[Dev Containers] devcontainer run-user-commands"
 devcontainer run-user-commands --workspace-folder "$repo" --container-id "$cid" \
   --config "$config" --override-config "$state/override.json" --skip-post-attach
@@ -117,7 +123,7 @@ docker cp /tmp/coder "$cid:/tmp/coder-direct"
 docker exec --user "$user" "$cid" ln -sfn "$folder" /tmp/coder-workspace
 echo "[Docker] Dev Container ${cid:0:12} pronto. Usuário $user, pasta $folder."
 finish_log
-for source in git devcontainer docker; do
+for source in git devcontainer docker volumes; do
   docker cp "/tmp/coder-$source.log" "$cid:/tmp/coder-$source.log"
 done
 export CODER_AGENT_TOKEN="$agent_token"

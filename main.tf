@@ -51,7 +51,7 @@ resource "coder_agent" "main" {
 locals {
   root = "/tank/docker/coder-workspaces"
   runner = {
-    Image = "local/coder-repo-runner:v3"
+    Image = "local/coder-repo-runner:v4"
     Tty   = true
     Env   = ["WORKSPACE_ID=${data.coder_workspace.me.id}"]
     HostConfig = {
@@ -135,6 +135,7 @@ resource "coder_script" "provision" {
     git          = "Git"
     devcontainer = "Dev Containers"
     docker       = "Docker"
+    volumes      = "Volumes"
   }
   display_name = each.value
   run_on_start = true
