@@ -10,15 +10,6 @@ require("./volumes.cjs").prepare(config, file, state);
 if (config.dockerComposeFile) {
   if (!config.service) throw Error('Falta service na configuração Compose');
   const files = [].concat(config.dockerComposeFile);
-  const extra = path.join(state, 'hardware.json');
-  const hardware = {devices: ['/dev/kvm:/dev/kvm:rw'], gpus: 'all'};
-  fs.writeFileSync(extra, JSON.stringify({services: {[config.service]: hardware}}));
-  config.dockerComposeFile = [...files, extra, path.join(state, 'volumes.json')];
-} else {
-  const args = config.runArgs || [];
-  if (!args.some(arg => /^--gpus(=|$)/.test(arg)) && !config.hostRequirements?.gpu)
-    args.push('--gpus=all');
-  if (!args.some(arg => arg.includes('/dev/kvm'))) args.push('--device=/dev/kvm:rw');
-  config.runArgs = args;
+  config.dockerComposeFile = [...files, path.join(state, 'volumes.json')];
 }
 fs.writeFileSync(path.join(state, 'override.json'), JSON.stringify(config));

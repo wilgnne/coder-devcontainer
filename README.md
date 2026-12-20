@@ -1,6 +1,6 @@
 ---
 display_name: Docker Dev Containers (Host)
-description: Provisiona Dev Containers pelo Docker do host com GPU, KVM e persistência por workspace.
+description: Provisiona Dev Containers pelo Docker do host com persistência por workspace.
 icon: /icon/docker.png
 tags: [docker, devcontainer, gpu, kvm]
 ---
@@ -22,10 +22,10 @@ O estado do Terraform fixa o destino na criação. Workspaces da v5 e v6 mantêm
 Para instalar em outro host ou reconstruir após alterar runner/, execute na raiz do pacote:
 
 ```sh
-docker build -t local/docker-devcontainer-host-runner:v7 runner
+docker build -t local/docker-devcontainer-host-runner:v8 runner
 ```
 
-O provisionador precisa de sh, sed e curl com acesso ao socket /var/run/docker.sock. O servidor do Coder deve ser alcançável pela URL configurada tanto no auxiliar quanto no contêiner final. Use um Docker com NVIDIA Container Toolkit, GPU NVIDIA e /dev/kvm. Publique pelo CLI autenticado:
+O provisionador precisa de sh, sed e curl com acesso ao socket /var/run/docker.sock. O servidor do Coder deve ser alcançável pela URL configurada tanto no auxiliar quanto no contêiner final. Publique pelo CLI autenticado:
 
 ```sh
 coder templates push docker-devcontainer-host --directory .
@@ -35,7 +35,7 @@ Para repositórios privados do github.com, configure a integração GitHub no Co
 
 ## Funcionamento
 
-Um auxiliar temporário roda a CLI Dev Containers 0.93 no Docker do host, usando a configuração .devcontainer/devcontainer.json ou .devcontainer.json. Aceita JSON com comentários e vírgulas finais. O auxiliar aplica uma configuração adicional para a GPU e o KVM no serviço principal ou no contêiner único. A CLI resolve imagem, Dockerfile, Features, serviços Compose e hooks de criação e inicialização. O agente inicia como remoteUser no diretório remoto do projeto. A sessão do Coder usa /tmp/coder-workspace como link para esse diretório. O evento postAttachCommand do editor fica fora desse fluxo.
+Um auxiliar temporário roda a CLI Dev Containers 0.93 no Docker do host, usando a configuração .devcontainer/devcontainer.json ou .devcontainer.json. Aceita JSON com comentários e vírgulas finais. A CLI resolve imagem, Dockerfile, Features, serviços Compose e hooks de criação e inicialização. O agente inicia como remoteUser no diretório remoto do projeto. A sessão do Coder usa /tmp/coder-workspace como link para esse diretório. O evento postAttachCommand do editor fica fora desse fluxo.
 
 O auxiliar é removido após cada operação. Ao parar, o Coder interrompe os contêineres do projeto. Ao iniciar, reutiliza os contêineres existentes quando possível. Para reconstruir após alterar o Dev Container, crie um workspace novo a partir da revisão publicada. Ao excluir, o template remove os contêineres e redes do projeto e conserva o clone e os volumes. Imagens, cache de build e volumes anônimos usam o armazenamento padrão do Docker do host.
 
@@ -53,7 +53,29 @@ Restrinja o template a usuários e repositórios confiáveis. A configuração d
 
 Arquivos locais ignorados pelo Git, como o .devcontainer/.env, precisam ser fornecidos pelo projeto antes do Compose, por exemplo via initializeCommand usando um gerenciador de segredos. A imagem final precisa de shell, id, ln e /tmp executável. O agente é iniciado com docker exec e depende do ciclo de parada e início pelo Coder para voltar após uma reinicialização externa do contêiner.
 
-Para conferir no terminal do workspace:
+## GPU e KVM opcionais
+
+Cada projeto escolhe os dispositivos necessários. Para um Dev Container de imagem ou Dockerfile, inclua os argumentos desejados em devcontainer.json:
+
+```json
+{
+  "runArgs": ["--gpus=all", "--device=/dev/kvm:/dev/kvm:rw"]
+}
+```
+
+Para Compose, configure o serviço que usará os dispositivos:
+
+```yaml
+services:
+  app:
+    gpus: all
+    devices:
+      - /dev/kvm:/dev/kvm:rw
+```
+
+A GPU NVIDIA exige suporte no Docker do host. Para KVM, o usuário precisa de permissão no dispositivo. Aplique alterações de dispositivos ao criar ou recriar o contêiner. A CLI pode reutilizar contêineres antigos ao reiniciar.
+
+Para conferir os dispositivos declarados no terminal do workspace:
 
 ```sh
 pwd -P
@@ -63,6 +85,6 @@ sh -c 'exec 3<>/dev/kvm'
 
 ## Logs
 
-O build do Coder acompanha a saída do Git, da CLI Dev Containers e do Docker durante o provisionamento. Se o clone ou a criação falhar antes da conexão do agente, procure o erro no histórico do build. Quando o agente se conecta, a aba Logs recebe o registro dessa inicialização nas fontes Git, Dev Containers, Docker e Volumes. A fonte Inicialização do Dev Container mostra o usuário, a pasta, a GPU e o KVM. Em reinicializações, o Git registra o reaproveitamento do clone.
+O build do Coder acompanha a saída do Git, da CLI Dev Containers e do Docker durante o provisionamento. Se o clone ou a criação falhar antes da conexão do agente, procure o erro no histórico do build. Quando o agente se conecta, a aba Logs recebe o registro dessa inicialização nas fontes Git, Dev Containers, Docker e Volumes. A fonte Inicialização do Dev Container mostra o usuário, a pasta e os diagnósticos dos dispositivos disponíveis. Em reinicializações, o Git registra o reaproveitamento do clone.
 
 O registro do agente mantém até 32 kB de Git, 160 kB de Dev Containers, 192 kB de Docker e 32 kB de Volumes, preservando o início e o fim. A coleta inclui o build, o estado dos contêineres e os hooks da CLI. A saída contínua das aplicações fica nos próprios serviços. O filtro mascara tokens conhecidos e padrões comuns de credenciais. Evite imprimir segredos em hooks e Dockerfiles.

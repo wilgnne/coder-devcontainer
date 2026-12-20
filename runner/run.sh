@@ -103,7 +103,7 @@ node /opt/coder/config.cjs "$config" "$state"
 echo "[Dev Containers] devcontainer up ($config)"
 devcontainer up --workspace-folder "$repo" --config "$config" \
   --override-config "$state/override.json" --id-label "$label" \
-  --gpu-availability all --update-remote-user-uid-default never \
+  --update-remote-user-uid-default never \
   --mount-workspace-git-root false --mount-git-worktree-common-dir false \
   --skip-post-create --log-level info > "$state/result.json" || {
     cat "$state/result.json" >&2
@@ -129,7 +129,6 @@ node /opt/coder/volumes.cjs "$state" "${workspace_ids[@]}"
 echo "[Dev Containers] devcontainer run-user-commands"
 devcontainer run-user-commands --workspace-folder "$repo" --container-id "$cid" \
   --config "$config" --override-config "$state/override.json" --skip-post-attach
-docker exec --user "$user" --workdir "$folder" "$cid" sh -c 'test -r /dev/kvm && test -w /dev/kvm && test -c /dev/nvidia0'
 curl -fsSL --retry 3 "${CODER_AGENT_URL%/}/bin/coder-linux-$ARCH" -o /tmp/coder
 chmod 755 /tmp/coder
 docker cp /tmp/coder "$cid:/tmp/coder-direct"

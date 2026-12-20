@@ -78,7 +78,7 @@ locals {
     BindOptions = { CreateMountpoint = local.root == local.default_root }
   }
   runner = {
-    Image = "local/docker-devcontainer-host-runner:v7"
+    Image = "local/docker-devcontainer-host-runner:v8"
     Tty   = true
     Env = [
       "WORKSPACE_ID=${data.coder_workspace.me.id}",
@@ -146,15 +146,15 @@ resource "coder_script" "startup" {
     cd /tmp/coder-workspace
     printf 'Diretório do projeto: %s\n' "$(pwd -P)"
     printf 'Usuário do agente: %s (UID %s)\n' "$(id -un)" "$(id -u)"
-    if (exec 3<>/dev/kvm); then
-      echo 'KVM: /dev/kvm aberto para leitura e escrita'
-    else
-      echo 'KVM: falha ao abrir /dev/kvm' >&2
+    if [ -c /dev/kvm ]; then
+      if (exec 3<>/dev/kvm); then
+        echo 'KVM: /dev/kvm aberto para leitura e escrita'
+      else
+        echo 'KVM: falha ao abrir /dev/kvm' >&2
+      fi
     fi
-    if command -v nvidia-smi >/dev/null 2>&1; then
-      nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
-    else
-      echo 'GPU: nvidia-smi indisponível na imagem'
+    if [ -c /dev/nvidiactl ] && command -v nvidia-smi >/dev/null 2>&1; then
+      nvidia-smi --query-gpu=name,driver_version --format=csv,noheader || echo 'Falha no diagnóstico NVIDIA' >&2
     fi
   SCRIPT
 }
