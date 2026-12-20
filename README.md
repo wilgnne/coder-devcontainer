@@ -1,29 +1,34 @@
-# Coder a partir de um repositório
+---
+display_name: Docker Dev Containers (Host)
+description: Provisiona Dev Containers pelo Docker do host com GPU, KVM e persistência por workspace.
+icon: /icon/docker.png
+tags: [docker, devcontainer, gpu, kvm]
+---
+
+# docker-devcontainer-host · Coder a partir de um repositório
 
 O formulário pede a URL Git e a branch ou tag inicial opcional. Substitua o endereço de exemplo. Use HTTPS para repositórios externos. O clone fica em <prefixo>/<UUID>/workspaces/<nome>. O workspace reutiliza o clone e preserva edições locais. Atualize o código pelo Git no próprio ambiente.
 
 ## Prefixo no Arcane
 
-Se WORKSPACE_STORAGE_ROOT estiver ausente ou vazia, o template cria ou reutiliza o volume local Docker coder-workspaces. O Docker informa o caminho ao auxiliar em cada operação. O clone, o estado e os volumes locais dos serviços ficam em subpastas por UUID. Esse modo usa o armazenamento do Docker e dispensa /tank.
+Com WORKSPACE_STORAGE_ROOT ausente ou vazia, o Docker cria /var/lib/docker-devcontainer-host/workspaces no host na primeira inicialização. O auxiliar confirma a montagem e testa a escrita. O código e os dados ficam em subdiretórios por UUID. A limpeza de volumes do Docker preserva os diretórios do host. Se os registros dos volumes de serviço forem removidos, o próximo provisionamento pode recriá-los apontando para as mesmas pastas.
 
-Para usar ZFS, adicione a linha de environment de coder-storage.override.yaml em services.coder no Arcane e defina WORKSPACE_STORAGE_ROOT=/tank/docker/coder-workspaces no .env. Crie o diretório no host antes de iniciar. Recrie o serviço coder ao mudar a variável. Para provisionadores externos configure a variável no provisionador. Um prefixo informado exige uma pasta ZFS existente sob /tank. Erros nessa configuração interrompem a criação, evitando que o workspace apareça vazio em outro disco.
+Para configurar outro destino, acrescente a linha de environment de coder-storage.override.yaml ao serviço coder no Arcane e defina WORKSPACE_STORAGE_ROOT no .env. Use uma pasta dedicada existente como /srv/workspaces ou /tank/docker/coder-workspaces. Caminhos sob /tank exigem ZFS montado. Recrie o serviço coder após a alteração. Para provisionadores externos, configure a variável no provisionador.
 
-A partir da v5 o estado Terraform fixa o destino por workspace. Ao atualizar da v4 ou anterior, configure primeiro a raiz original no ambiente. Mudar o padrão afeta novos workspaces. A troca da variável não transfere arquivos.
-
-O runner temporário é o consumidor direto do volume coder-workspaces. Como os contêineres finais montam subdiretórios por caminho, o Docker pode listar o volume pai como não utilizado ao terminar o runner. Exclua esse volume de rotinas de limpeza de volumes nomeados e inclua-o nos backups.
+O estado do Terraform fixa o destino na criação. Workspaces da v5 e v6 mantêm o caminho registrado durante a atualização no mesmo template. Os que utilizam o volume legado coder-workspaces continuam dependendo dele, inclusive durante a limpeza de volumes. A atualização não migra arquivos. Publicar com outro nome cria um template separado.
 
 ## Publicação
 
-Neste host a imagem auxiliar já está construída e o diretório já existe. Para instalar em outro host ou reconstruir após alterar runner/, execute na raiz do pacote:
+Para instalar em outro host ou reconstruir após alterar runner/, execute na raiz do pacote:
 
 ```sh
-docker build -t local/coder-repo-runner:v6 runner
+docker build -t local/docker-devcontainer-host-runner:v7 runner
 ```
 
 O provisionador precisa de sh, sed e curl com acesso ao socket /var/run/docker.sock. O servidor do Coder deve ser alcançável pela URL configurada tanto no auxiliar quanto no contêiner final. Use um Docker com NVIDIA Container Toolkit, GPU NVIDIA e /dev/kvm. Publique pelo CLI autenticado:
 
 ```sh
-coder templates push coder-repositorio --directory .
+coder templates push docker-devcontainer-host --directory .
 ```
 
 Para repositórios privados do github.com, configure a integração GitHub no Coder e acrescente ao comando acima a opção --variable github_auth_id=ID_DA_INTEGRACAO. A autenticação destina-se ao clone inicial. As operações Git posteriores dentro do workspace precisam das credenciais do desenvolvedor.

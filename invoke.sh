@@ -8,11 +8,13 @@ if [ "${1:-}" = follow ]; then
   id=$(cat .runner-id)
   rm .runner-id
 else
-  # The CLI and host daemon must resolve the same absolute project paths.
+  # Older v6 workspaces keep their original volume. Never replace missing data.
   case "$REQUEST" in
     *'"Target":"__CODER_VOLUME_MOUNTPOINT__"'*)
-      volume=$(api -H 'Content-Type: application/json' -d '{"Name":"coder-workspaces","Driver":"local"}' \
-        http://localhost/v1.47/volumes/create)
+      volume=$(api http://localhost/v1.47/volumes/coder-workspaces) || {
+        echo "Volume legado coder-workspaces indisponível." >&2
+        exit 1
+      }
       mountpoint=$(printf '%s' "$volume" | sed -n 's|.*"Mountpoint":"\(/[^"]*\)".*|\1|p')
       case "$mountpoint" in
         *[!A-Za-z0-9_./-]*|'') echo 'Mountpoint Docker inválido' >&2; exit 1 ;;

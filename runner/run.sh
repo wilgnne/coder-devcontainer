@@ -4,8 +4,12 @@ root="${WORKSPACE_STORAGE_ROOT:?}"
 if [[ "$root" == coder-workspaces ]]; then
   root=$(docker volume inspect coder-workspaces --format '{{.Mountpoint}}')
   mountpoint -q "$root" || { echo "Volume coder-workspaces ausente" >&2; exit 1; }
-elif [[ "$1" == start && $(stat -f -c %T "$root") != zfs ]]; then
+elif [[ "$1" == start && "$root" == /tank/* && $(stat -f -c %T "$root") != zfs ]]; then
   echo "O prefixo configurado requer ZFS montado." >&2
+  exit 1
+fi
+if ! mountpoint -q "$root" || [[ ! -d "$root" ]]; then
+  echo "Diretório de armazenamento indisponível: $root" >&2
   exit 1
 fi
 base="$root/$WORKSPACE_ID"
@@ -13,6 +17,10 @@ project="coder-${WORKSPACE_ID}"
 export COMPOSE_PROJECT_NAME="$project"
 label="coder.direct.workspace=$WORKSPACE_ID"
 mkdir -p "$base"
+if [[ "$1" == start ]]; then
+  probe=$(mktemp "$base/.write-test.XXXXXXXX")
+  rm "$probe"
+fi
 exec 9>"$base/.lock"
 flock -w 60 9
 state="$base/state"

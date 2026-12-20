@@ -57,21 +57,28 @@ data "external" "storage" {
 }
 
 resource "terraform_data" "storage" {
-  input = data.external.storage.result.root
+  input = coalesce(data.external.storage.result.root, local.default_root)
   lifecycle {
     ignore_changes = [input]
   }
 }
 
 locals {
-  root = terraform_data.storage.output
+  default_root = "/var/lib/docker-devcontainer-host/workspaces"
+  root         = terraform_data.storage.output
   storage_mount = local.root == "coder-workspaces" ? {
-    Type = "volume", Source = local.root, Target = "__CODER_VOLUME_MOUNTPOINT__"
+    Type        = "volume"
+    Source      = local.root
+    Target      = "__CODER_VOLUME_MOUNTPOINT__"
+    BindOptions = null
     } : {
-    Type = "bind", Source = local.root, Target = local.root
+    Type        = "bind"
+    Source      = local.root
+    Target      = local.root
+    BindOptions = { CreateMountpoint = local.root == local.default_root }
   }
   runner = {
-    Image = "local/coder-repo-runner:v6"
+    Image = "local/docker-devcontainer-host-runner:v7"
     Tty   = true
     Env = [
       "WORKSPACE_ID=${data.coder_workspace.me.id}",
