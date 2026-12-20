@@ -51,7 +51,7 @@ resource "coder_agent" "main" {
 locals {
   root = "/tank/docker/coder-workspaces"
   runner = {
-    Image = "local/coder-repo-runner:v2"
+    Image = "local/coder-repo-runner:v3"
     Tty   = true
     Env   = ["WORKSPACE_ID=${data.coder_workspace.me.id}"]
     HostConfig = {
@@ -130,9 +130,14 @@ resource "coder_script" "startup" {
 }
 
 resource "coder_script" "provision" {
-  agent_id     = coder_agent.main.id
-  display_name = "Git, Dev Containers e Docker"
+  agent_id = coder_agent.main.id
+  for_each = {
+    git          = "Git"
+    devcontainer = "Dev Containers"
+    docker       = "Docker"
+  }
+  display_name = each.value
   run_on_start = true
   timeout      = 60
-  script       = "cat /tmp/coder-provision.log"
+  script       = "cat /tmp/coder-${each.key}.log"
 }

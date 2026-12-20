@@ -117,7 +117,9 @@ docker cp /tmp/coder "$cid:/tmp/coder-direct"
 docker exec --user "$user" "$cid" ln -sfn "$folder" /tmp/coder-workspace
 echo "[Docker] Dev Container ${cid:0:12} pronto. Usuário $user, pasta $folder."
 finish_log
-docker cp /tmp/provision.log "$cid:/tmp/coder-provision.log"
+for source in git devcontainer docker; do
+  docker cp "/tmp/coder-$source.log" "$cid:/tmp/coder-$source.log"
+done
 export CODER_AGENT_TOKEN="$agent_token"
 docker exec -d --user "$user" --workdir "$folder" -e CODER_AGENT_TOKEN -e CODER_AGENT_URL \
   "$cid" /tmp/coder-direct agent

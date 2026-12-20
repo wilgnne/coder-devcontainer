@@ -7,15 +7,34 @@ if (process.env.GIT_TOKEN) {
   secrets.push(Buffer.from("x-access-token:" + process.env.GIT_TOKEN).toString("base64"));
 }
 
-const lines = [];
-let bytes = 0;
-let omitted = 0;
+const logs = {
+  git: { lines: [], bytes: 0, omitted: 0, limit: 32000 },
+  devcontainer: { lines: [], bytes: 0, omitted: 0, limit: 160000 },
+  docker: { lines: [], bytes: 0, omitted: 0, limit: 192000 },
+};
+let stage = "git";
+
+function sourceFor(line) {
+  if (line.startsWith("[Git]")) stage = "git";
+  if (line.startsWith("[Docker]")) stage = "docker";
+  if (line.startsWith("[Dev Containers]")) stage = "devcontainer";
+  if (stage !== "devcontainer") return stage;
+
+  // The CLI interleaves its own messages with BuildKit and Compose output.
+  const message = line.replace(/^\[\d{4}-[^\]]+\]\s*/, "");
+  if (/^(?:#\d+\b|(?:Start|Stop): Run: docker\b|(?:Container|Network|Volume|Image) |\S+ (?:Pulling|Pulled|Downloading|Extracting|Pull complete)|Error response from daemon|docker:|failed to solve:)/i.test(message)) {
+    return "docker";
+  }
+  return stage;
+}
+
 let previous = "";
 const input = readline.createInterface({input: process.stdin, crlfDelay: Infinity});
 input.on("line", raw => {
   let line = stripVTControlCharacters(raw).trim().replace(/[\x00-\x1f]/g, " ");
   if (!line || line === previous) return;
   previous = line;
+  const source = sourceFor(line);
   if (/^\[.*?\] Start: Run: docker (inspect|ps|version|volume ls|buildx version)/.test(line)) return;
   if (/\b(Receiving objects|Resolving deltas|Compressing objects|Counting objects):/.test(line)
       && !/\b(?:0|25|50|75|100)%/.test(line)) return;
@@ -27,14 +46,17 @@ input.on("line", raw => {
   if (Buffer.byteLength(line) > 1800) line = Buffer.from(line).subarray(0, 1760).toString() + " …";
   line = new Date().toISOString().slice(11,23) + " UTC " + line + "\n";
   process.stdout.write(line);
-  lines.push(line);
-  bytes += Buffer.byteLength(line);
-  while (bytes > 384000) {
-    bytes -= Buffer.byteLength(lines.splice(12, 1)[0]);
-    omitted++;
+  const log = logs[source];
+  log.lines.push(line);
+  log.bytes += Buffer.byteLength(line);
+  while (log.bytes > log.limit) {
+    log.bytes -= Buffer.byteLength(log.lines.splice(5, 1)[0]);
+    log.omitted++;
   }
 });
 input.on("close", () => {
-  if (omitted) lines.splice(12, 0, "[… " + omitted + " linhas intermediárias omitidas …]\n");
-  fs.writeFileSync("/tmp/provision.log", lines.join(""), {mode: 0o644});
+  for (const [source, log] of Object.entries(logs)) {
+    if (log.omitted) log.lines.splice(5, 0, "[… " + log.omitted + " linhas intermediárias omitidas …]\n");
+    fs.writeFileSync("/tmp/coder-" + source + ".log", log.lines.join(""), {mode: 0o644});
+  }
 });
