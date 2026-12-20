@@ -24,7 +24,9 @@ else
       REQUEST=$(printf '%s' "$REQUEST" | sed "s|\"Target\":\"__CODER_VOLUME_MOUNTPOINT__\"|\"Target\":\"$mountpoint\"|")
       ;;
   esac
-  response=$(printf '%s' "$REQUEST" | api -H 'Content-Type: application/json' --data-binary @- "$url/create") || {
+  # Older destroy requests have no hostname.
+  runner=$(printf '%s' "$REQUEST" | sed -n 's/.*"Hostname":"\(coder-[a-zA-Z0-9_.-]*-runner\)".*/\1/p')
+  response=$(printf '%s' "$REQUEST" | api -H 'Content-Type: application/json' --data-binary @- "$url/create${runner:+?name=$runner}") || {
     echo "$response" >&2
     exit 1
   }

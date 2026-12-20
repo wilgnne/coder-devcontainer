@@ -22,7 +22,7 @@ O estado do Terraform fixa o destino na criação. Workspaces da v5 e v6 mantêm
 Para instalar em outro host ou reconstruir após alterar runner/, execute na raiz do pacote:
 
 ```sh
-docker build -t local/docker-devcontainer-host-runner:v8 runner
+docker build -t local/docker-devcontainer-host-runner:v9 runner
 ```
 
 O provisionador precisa de sh, sed e curl com acesso ao socket /var/run/docker.sock. O servidor do Coder deve ser alcançável pela URL configurada tanto no auxiliar quanto no contêiner final. Publique pelo CLI autenticado:
@@ -38,6 +38,12 @@ Para repositórios privados do github.com, configure a integração GitHub no Co
 Um auxiliar temporário roda a CLI Dev Containers 0.93 no Docker do host, usando a configuração .devcontainer/devcontainer.json ou .devcontainer.json. Aceita JSON com comentários e vírgulas finais. A CLI resolve imagem, Dockerfile, Features, serviços Compose e hooks de criação e inicialização. O agente inicia como remoteUser no diretório remoto do projeto. A sessão do Coder usa /tmp/coder-workspace como link para esse diretório. O evento postAttachCommand do editor fica fora desse fluxo.
 
 O auxiliar é removido após cada operação. Ao parar, o Coder interrompe os contêineres do projeto. Ao iniciar, reutiliza os contêineres existentes quando possível. Para reconstruir após alterar o Dev Container, crie um workspace novo a partir da revisão publicada. Ao excluir, o template remove os contêineres e redes do projeto e conserva o clone e os volumes. Imagens, cache de build e volumes anônimos usam o armazenamento padrão do Docker do host.
+
+## Nomes dos contêineres
+
+A v9 usa o prefixo coder-<usuário>-<workspace> em minúsculas. O contêiner único recebe esse nome. No Compose, o auxiliar acrescenta o nome do serviço e o número da réplica, por exemplo coder-pilot-projeto-db-1. O auxiliar temporário usa o sufixo -runner.
+
+Os nomes dos serviços são aplicados após devcontainer up, inclusive aos contêineres reutilizados. Ao renomear um workspace no Coder, pare e inicie para atualizar os nomes no Docker. O projeto Compose, as labels de identificação, os volumes e os diretórios continuam vinculados ao UUID. Se um nome já estiver ocupado, o Docker rejeita a operação e o build registra o conflito.
 
 ## Volumes dos serviços
 

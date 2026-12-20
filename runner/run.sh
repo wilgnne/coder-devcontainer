@@ -123,8 +123,20 @@ if [[ -f "$state/new-clone" ]]; then
   rm "$state/new-clone"
 fi
 echo "[Docker] Contêineres deste workspace"
-containers | sort -u | xargs -r docker inspect --format '{{.Name}} | {{.Config.Image}} | {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}'
 mapfile -t workspace_ids < <(containers | sort -u)
+for id in "${workspace_ids[@]}"; do
+  info=$(docker inspect --format '{{.Name}} {{index .Config.Labels "com.docker.compose.service"}} {{index .Config.Labels "com.docker.compose.container-number"}} {{index .Config.Labels "com.docker.compose.oneoff"}}' "$id")
+  read -r current service number oneoff <<< "$info"
+  if [[ "${oneoff,,}" == true ]]; then continue; fi
+  target="$CONTAINER_PREFIX"
+  if [[ -n "$service" ]]; then
+    target+="-$service-$number"
+  fi
+  if [[ "$current" != "/$target" ]]; then
+    docker rename "$id" "$target"
+  fi
+done
+docker inspect --format '{{.Name}} | {{.Config.Image}} | {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "${workspace_ids[@]}"
 node /opt/coder/volumes.cjs "$state" "${workspace_ids[@]}"
 echo "[Dev Containers] devcontainer run-user-commands"
 devcontainer run-user-commands --workspace-folder "$repo" --container-id "$cid" \

@@ -13,6 +13,7 @@ terraform {
 }
 
 data "coder_workspace" "me" {}
+data "coder_workspace_owner" "me" {}
 data "coder_provisioner" "me" {}
 
 variable "github_auth_id" {
@@ -64,8 +65,9 @@ resource "terraform_data" "storage" {
 }
 
 locals {
-  default_root = "/var/lib/docker-devcontainer-host/workspaces"
-  root         = terraform_data.storage.output
+  container_prefix = lower("coder-${data.coder_workspace_owner.me.name}-${data.coder_workspace.me.name}")
+  default_root     = "/var/lib/docker-devcontainer-host/workspaces"
+  root             = terraform_data.storage.output
   storage_mount = local.root == "coder-workspaces" ? {
     Type        = "volume"
     Source      = local.root
@@ -78,9 +80,11 @@ locals {
     BindOptions = { CreateMountpoint = local.root == local.default_root }
   }
   runner = {
-    Image = "local/docker-devcontainer-host-runner:v8"
-    Tty   = true
+    Image    = "local/docker-devcontainer-host-runner:v9"
+    Hostname = "${local.container_prefix}-runner"
+    Tty      = true
     Env = [
+      "CONTAINER_PREFIX=${local.container_prefix}",
       "WORKSPACE_ID=${data.coder_workspace.me.id}",
       "WORKSPACE_STORAGE_ROOT=${local.root}"
     ]
