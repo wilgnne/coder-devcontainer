@@ -32,6 +32,14 @@ case "$1" in
   *) exit 2 ;;
 esac
 
+stop_failed_start() {
+  status=$?
+  if [[ -n "${tmp:-}" ]]; then rm -rf -- "$tmp"; fi
+  if (( status != 0 )); then
+    containers | sort -u | xargs -r docker stop
+  fi
+}
+trap stop_failed_start EXIT
 agent_token="$AGENT_TOKEN"
 unset AGENT_TOKEN
 repo_name=$(basename "${REPOSITORY%.git}")
@@ -40,11 +48,9 @@ mkdir -p "$base/workspaces"
 repo="$base/workspaces/$repo_name"
 if [[ ! -d "$repo/.git" ]]; then
   tmp=$(mktemp -d "$base/clone.XXXXXXXX")
-  trap 'rm -rf -- "$tmp"' EXIT
   args=()
   if [[ -n "$BRANCH" ]]; then args+=(--branch "$BRANCH"); fi
-  if [[ -n "${GIT_TOKEN:-}" ]]; then
-    [[ "$REPOSITORY" == https://github.com/* ]] || exit 2
+  if [[ -n "${GIT_TOKEN:-}" && "$REPOSITORY" == https://github.com/* ]]; then
     export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
     export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$GIT_TOKEN" | base64 -w0)"
   fi
@@ -86,6 +92,7 @@ docker exec --user "$user" --workdir "$folder" "$cid" sh -c 'test -r /dev/kvm &&
 curl -fsSL --retry 3 "${CODER_AGENT_URL%/}/bin/coder-linux-$ARCH" -o /tmp/coder
 chmod 755 /tmp/coder
 docker cp /tmp/coder "$cid:/tmp/coder-direct"
+docker exec --user "$user" "$cid" ln -sfn "$folder" /tmp/coder-workspace
 export CODER_AGENT_TOKEN="$agent_token"
 docker exec -d --user "$user" --workdir "$folder" -e CODER_AGENT_TOKEN -e CODER_AGENT_URL \
   "$cid" /tmp/coder-direct agent

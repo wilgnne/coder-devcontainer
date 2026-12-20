@@ -44,6 +44,7 @@ data "coder_parameter" "branch" {
 
 resource "coder_agent" "main" {
   os   = "linux"
+  dir  = "/tmp/coder-workspace"
   arch = data.coder_provisioner.me.arch
 }
 
