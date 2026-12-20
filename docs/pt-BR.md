@@ -1,5 +1,9 @@
 # docker-devcontainer-host · Coder a partir de um repositório
 
+[Início](../README.md) · [Arquitetura](architecture.md) · [Armazenamento](storage.md) · [Evolução do projeto](design-history.md)
+
+![O Coder inicia um auxiliar temporário que prepara o repositório e inicia o agente no Dev Container.](workspace.svg)
+
 O formulário pede a URL Git e a branch ou tag inicial opcional. Substitua o endereço de exemplo. Use HTTPS para repositórios externos. O clone fica em `<prefixo>/<UUID>/workspaces/<nome>`. O workspace reutiliza o clone e preserva edições locais. Atualize o código pelo Git no próprio ambiente.
 
 ## Prefixo no Arcane

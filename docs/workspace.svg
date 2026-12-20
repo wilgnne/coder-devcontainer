@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="320" viewBox="0 0 900 320" role="img" aria-labelledby="title desc">
+  <title id="title">From a Git URL to a Coder workspace</title>
+  <desc id="desc">Coder launches a temporary runner on the Docker host. The runner uses the repository configuration to start the development container and optional services. Code and named volumes persist on disk.</desc>
+  <defs>
+    <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#26344d"/></pattern>
+    <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3 0 6Z" fill="#9baeca"/></marker>
+    <style>
+      text{font-family:system-ui,sans-serif;fill:#f1f5ff}
+      .label{font-size:13px;font-weight:700;letter-spacing:2px}
+      .title{font-size:21px;font-weight:650}
+      .body{font-size:16px;fill:#c2d2e9}
+      .line{stroke:#9baeca;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="900" height="320" rx="18" fill="#0b1323"/>
+  <rect width="900" height="320" rx="18" fill="url(#grid)"/>
+  <g transform="translate(28 33)">
+    <text class="label" style="fill:#9eb1d1">DOCKER HOST</text>
+    <path stroke="#354661" d="M141 -5H844"/>
+  </g>
+  <rect x="28" y="58" width="220" height="136" rx="12" fill="#122745" stroke="#497dc3"/>
+  <rect x="300" y="58" width="244" height="136" rx="12" fill="#2b2440" stroke="#a98beb" stroke-dasharray="6 4"/>
+  <rect x="596" y="58" width="276" height="136" rx="12" fill="#0e3035" stroke="#39c9af"/>
+  <path class="line" d="M248 126H291"/>
+  <path class="line" d="M544 126H587"/>
+  <g transform="translate(48 87)">
+    <text class="label" style="fill:#8fc1ff">01 / REQUEST</text>
+    <text y="34" class="title">Coder</text>
+    <text y="64" class="body">Git URL + branch</text>
+    <text y="87" class="body">Terraform template</text>
+  </g>
+  <g transform="translate(320 87)">
+    <text class="label" style="fill:#ceb4ff">02 / TEMPORARY</text>
+    <text y="34" class="title">Runner</text>
+    <text y="64" class="body">Clone or reuse checkout</text>
+    <text y="87" class="body">Dev Containers CLI</text>
+  </g>
+  <g transform="translate(616 87)">
+    <text class="label" style="fill:#72ead4">03 / WORKSPACE</text>
+    <text y="34" class="title">Dev Container</text>
+    <text y="64" class="body">Your tools + Coder agent</text>
+    <text y="87" class="body">Optional Compose services</text>
+  </g>
+  <path d="M422 194V234M734 194V234" stroke="#91a8c6" stroke-width="2"/>
+  <rect x="28" y="234" width="844" height="60" rx="12" fill="#172336" stroke="#435573"/>
+  <g transform="translate(52 252)" fill="none" stroke="#aec6e5" stroke-width="1.8">
+    <ellipse cx="12" cy="4" rx="12" ry="4"/><path d="M0 4V20C0 26 24 26 24 20V4M0 12C0 18 24 18 24 12"/>
+  </g>
+  <text x="94" y="270" class="label" style="fill:#bcd3f6">PERSISTENT STORAGE</text>
+  <text x="339" y="270" class="body">Git checkout</text>
+  <text x="499" y="270" class="body">Named volumes</text>
+  <text x="687" y="270" class="body">Workspace state</text>
+</svg>
