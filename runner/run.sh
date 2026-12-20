@@ -33,8 +33,7 @@ case "$1" in
 esac
 
 agent_token="$AGENT_TOKEN"
-agent_script=$(printf '%s' "$BOOTSTRAP" | base64 -d)
-unset AGENT_TOKEN BOOTSTRAP
+unset AGENT_TOKEN
 repo_name=$(basename "${REPOSITORY%.git}")
 [[ "$repo_name" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._-]*$ ]] || exit 2
 mkdir -p "$base/workspaces"
@@ -50,6 +49,7 @@ if [[ ! -d "$repo/.git" ]]; then
     export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$GIT_TOKEN" | base64 -w0)"
   fi
   GIT_TERMINAL_PROMPT=0 git clone "${args[@]}" -- "$REPOSITORY" "$tmp/repo"
+  touch "$state/new-clone"
   mv -T "$tmp/repo" "$repo"
 fi
 unset GIT_TOKEN GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
@@ -62,7 +62,7 @@ devcontainer up --workspace-folder "$repo" --config "$config" \
   --override-config "$state/override.json" --id-label "$label" \
   --gpu-availability all --update-remote-user-uid-default never \
   --mount-workspace-git-root false --mount-git-worktree-common-dir false \
-  --skip-post-attach --log-level info > "$state/result.json" || {
+  --skip-post-create --log-level info > "$state/result.json" || {
     cat "$state/result.json" >&2
     exit 1
   }
@@ -73,7 +73,20 @@ cid=$(result containerId)
 user=$(result remoteUser)
 folder=$(result remoteWorkspaceFolder)
 [[ -n "$cid" && -n "$user" && -n "$folder" ]]
+if [[ -f "$state/new-clone" ]]; then
+  uid=$(docker exec --user "$user" "$cid" id -u)
+  gid=$(docker exec --user "$user" "$cid" id -g)
+  chown -hR "$uid:$gid" "$repo"
+  rm "$state/new-clone"
+fi
+git config --global --add safe.directory "$repo"
+devcontainer run-user-commands --workspace-folder "$repo" --container-id "$cid" \
+  --config "$config" --override-config "$state/override.json" --skip-post-attach
 docker exec --user "$user" --workdir "$folder" "$cid" sh -c 'test -r /dev/kvm && test -w /dev/kvm && test -c /dev/nvidia0'
+curl -fsSL --retry 3 "${CODER_AGENT_URL%/}/bin/coder-linux-$ARCH" -o /tmp/coder
+chmod 755 /tmp/coder
+docker cp /tmp/coder "$cid:/tmp/coder-direct"
 export CODER_AGENT_TOKEN="$agent_token"
-docker exec -d --user "$user" --workdir "$folder" -e CODER_AGENT_TOKEN "$cid" sh -c "$agent_script"
+docker exec -d --user "$user" --workdir "$folder" -e CODER_AGENT_TOKEN -e CODER_AGENT_URL \
+  "$cid" /tmp/coder-direct agent
 echo "Agente iniciado em $cid ($user, $folder)"

@@ -67,7 +67,8 @@ locals {
       "BRANCH=${data.coder_parameter.branch.value}",
       "GIT_TOKEN=${try(data.coder_external_auth.github[0].access_token, "")}",
       "AGENT_TOKEN=${coder_agent.main.token}",
-      "BOOTSTRAP=${base64encode(coder_agent.main.init_script)}"
+      "CODER_AGENT_URL=${data.coder_workspace.me.access_url}",
+      "ARCH=${data.coder_provisioner.me.arch}"
     ])
   })
 }
