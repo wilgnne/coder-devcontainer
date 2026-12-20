@@ -100,3 +100,27 @@ resource "terraform_data" "runtime" {
     environment = { REQUEST = self.input }
   }
 }
+
+resource "coder_script" "startup" {
+  agent_id     = coder_agent.main.id
+  display_name = "Inicialização do Dev Container"
+  run_on_start = true
+  timeout      = 30
+  script       = <<-SCRIPT
+    #!/bin/sh
+    set -eu
+    cd /tmp/coder-workspace
+    printf 'Diretório do projeto: %s\n' "$(pwd -P)"
+    printf 'Usuário do agente: %s (UID %s)\n' "$(id -un)" "$(id -u)"
+    if (exec 3<>/dev/kvm); then
+      echo 'KVM: /dev/kvm aberto para leitura e escrita'
+    else
+      echo 'KVM: falha ao abrir /dev/kvm' >&2
+    fi
+    if command -v nvidia-smi >/dev/null 2>&1; then
+      nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
+    else
+      echo 'GPU: nvidia-smi indisponível na imagem'
+    fi
+  SCRIPT
+}
