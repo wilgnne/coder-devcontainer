@@ -34,6 +34,7 @@ function prepare(config, file, state) {
   const planned = new Map();
   const compose = Object.create(null);
   const excluded = new Set();
+  const required = new Set();
 
   function plan(key, name) {
     const device = directory(root, key);
@@ -57,6 +58,9 @@ function prepare(config, file, state) {
         continue;
       }
       const name = project + '_' + key;
+      if (volume.name && volume.name !== name && existing.has(volume.name)) {
+        throw Error('Volume com nome explícito existente: ' + volume.name + '. Migre os dados antes de atualizar.');
+      }
       const device = plan(key, name);
       compose[key] = {name, driver: 'local', driver_opts: {type: 'none', o: 'bind', device}};
     }
@@ -74,28 +78,36 @@ function prepare(config, file, state) {
     const key = source.replaceAll('${localWorkspaceFolderBasename}', path.basename(process.cwd()))
       .replaceAll('${devcontainerId}', process.env.WORKSPACE_ID);
     const name = project + '_' + key;
-    if (!compose[key] && existing.has(key) && !existing.has(name)) {
+    required.add(name);
+    if (!compose[key] && existing.has(key) && !existing.has(name) && !config.dockerComposeFile) {
       throw Error('Volume global existente: ' + key + '. Verifique os dados antes de criar uma cópia isolada.');
     }
     if (!planned.has(name)) {
       const device = plan(key, name);
-      docker('volume', 'create', '--driver', 'local', '--opt', 'type=none',
-        '--opt', 'o=bind', '--opt', 'device=' + device, name);
-      checkVolume(name, device);
+      if (config.dockerComposeFile) {
+        compose[key] = {name, driver: 'local', driver_opts: {type: 'none', o: 'bind', device}};
+      } else {
+        docker('volume', 'create', '--driver', 'local', '--opt', 'type=none',
+          '--opt', 'o=bind', '--opt', 'device=' + device, name);
+        checkVolume(name, device);
+      }
     }
-    if (string) return mount.replace(/(^|,)(\s*(?:src|source)=)[^,]+/, '$1$2' + name);
-    return {...mount, source: name};
+    // Compose prefixes the source with its project name when resolving a mount.
+    const mountName = config.dockerComposeFile ? key : name;
+    if (string) return mount.replace(/(^|,)(\s*(?:src|source)=)[^,]+/, '$1$2' + mountName);
+    return {...mount, source: mountName};
   }
 
   if (config.mounts) config.mounts = config.mounts.map(rewrite);
   if (config.workspaceMount) config.workspaceMount = rewrite(config.workspaceMount);
   fs.writeFileSync(path.join(state, 'volumes.json'), JSON.stringify({volumes: compose}));
-  fs.writeFileSync(path.join(state, 'planned.json'), JSON.stringify(Object.fromEntries(planned)));
+  fs.writeFileSync(path.join(state, 'planned.json'), JSON.stringify({entries: [...planned], required: [...required]}));
   console.log('[Volumes] Volumes gerenciados: ' + planned.size);
 }
 
 function verify(state, ids) {
-  const planned = new Map(Object.entries(JSON.parse(fs.readFileSync(path.join(state, 'planned.json')))));
+  const {entries, required} = JSON.parse(fs.readFileSync(path.join(state, 'planned.json')));
+  const planned = new Map(entries);
   const checked = new Set();
   for (const id of ids) {
     const mounts = JSON.parse(docker('inspect', '--format', '{{json .Mounts}}', id));
@@ -105,6 +117,9 @@ function verify(state, ids) {
       console.log('[Volumes] Montagem verificada: ' + mount.Name + ' → ' + mount.Destination);
       checked.add(mount.Name);
     }
+  }
+  for (const name of required) {
+    if (!checked.has(name)) throw Error('Montagem ausente: ' + name);
   }
   for (const name of planned.keys()) {
     if (!checked.has(name)) console.log('[Volumes] Sem montagem ativa: ' + name);
