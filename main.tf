@@ -51,7 +51,7 @@ resource "coder_agent" "main" {
 locals {
   root = "/tank/docker/coder-workspaces"
   runner = {
-    Image = "local/coder-repo-runner:v1"
+    Image = "local/coder-repo-runner:v2"
     Tty   = true
     Env   = ["WORKSPACE_ID=${data.coder_workspace.me.id}"]
     HostConfig = {
@@ -90,8 +90,12 @@ resource "terraform_data" "runtime" {
   triggers_replace = [sha256(coder_agent.main.token)]
 
   provisioner "local-exec" {
-    command     = "sh ./invoke.sh"
+    command     = "sh ./invoke.sh create"
     environment = { REQUEST = sensitive(jsonencode(local.start)) }
+  }
+
+  provisioner "local-exec" {
+    command = "sh ./invoke.sh follow"
   }
 
   provisioner "local-exec" {
@@ -123,4 +127,12 @@ resource "coder_script" "startup" {
       echo 'GPU: nvidia-smi indisponível na imagem'
     fi
   SCRIPT
+}
+
+resource "coder_script" "provision" {
+  agent_id     = coder_agent.main.id
+  display_name = "Git, Dev Containers e Docker"
+  run_on_start = true
+  timeout      = 60
+  script       = "cat /tmp/coder-provision.log"
 }

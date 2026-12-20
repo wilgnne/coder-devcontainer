@@ -32,12 +32,23 @@ case "$1" in
   *) exit 2 ;;
 esac
 
+exec 3>&1 4>&2
+exec > >(node /opt/coder/logs.cjs) 2>&1
+logger=$!
+finish_log() {
+  exec 1>&3 2>&4 3>&- 4>&-
+  wait "$logger"
+  logger=""
+}
+
 stop_failed_start() {
   status=$?
   if [[ -n "${tmp:-}" ]]; then rm -rf -- "$tmp"; fi
   if (( status != 0 )); then
+    echo "[Erro] Provisionamento interrompido (código $status)."
     containers | sort -u | xargs -r docker stop
   fi
+  if [[ -n "$logger" ]]; then finish_log; fi
 }
 trap stop_failed_start EXIT
 agent_token="$AGENT_TOKEN"
@@ -54,15 +65,24 @@ if [[ ! -d "$repo/.git" ]]; then
     export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
     export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$GIT_TOKEN" | base64 -w0)"
   fi
-  GIT_TERMINAL_PROMPT=0 git clone "${args[@]}" -- "$REPOSITORY" "$tmp/repo"
+  echo "[Git] Clonando em $repo"
+  GIT_TERMINAL_PROMPT=0 git clone --progress "${args[@]}" -- "$REPOSITORY" "$tmp/repo"
   touch "$state/new-clone"
   mv -T "$tmp/repo" "$repo"
+  echo "[Git] Clone concluído."
+else
+  echo "[Git] Reutilizando clone em $repo"
 fi
 unset GIT_TOKEN GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
 cd "$repo"
+git config --global --add safe.directory "$repo"
+echo "[Git] Revisão $(git rev-parse --short HEAD)"
+echo "[Docker] Servidor $(docker version --format '{{.Server.Version}}')"
+export BUILDKIT_PROGRESS=plain COMPOSE_PROGRESS=plain
 config="$repo/.devcontainer/devcontainer.json"
 if [[ ! -f "$config" ]]; then config="$repo/.devcontainer.json"; fi
 if [[ ! -f "$config" ]]; then echo 'devcontainer.json ausente' >&2; exit 1; fi
+echo "[Dev Containers] devcontainer up ($config)"
 node /opt/coder/config.cjs "$config" "$state"
 devcontainer up --workspace-folder "$repo" --config "$config" \
   --override-config "$state/override.json" --id-label "$label" \
@@ -85,7 +105,9 @@ if [[ -f "$state/new-clone" ]]; then
   chown -hR "$uid:$gid" "$repo"
   rm "$state/new-clone"
 fi
-git config --global --add safe.directory "$repo"
+echo "[Docker] Contêineres deste workspace"
+containers | sort -u | xargs -r docker inspect --format '{{.Name}} | {{.Config.Image}} | {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}'
+echo "[Dev Containers] devcontainer run-user-commands"
 devcontainer run-user-commands --workspace-folder "$repo" --container-id "$cid" \
   --config "$config" --override-config "$state/override.json" --skip-post-attach
 docker exec --user "$user" --workdir "$folder" "$cid" sh -c 'test -r /dev/kvm && test -w /dev/kvm && test -c /dev/nvidia0'
@@ -93,6 +115,9 @@ curl -fsSL --retry 3 "${CODER_AGENT_URL%/}/bin/coder-linux-$ARCH" -o /tmp/coder
 chmod 755 /tmp/coder
 docker cp /tmp/coder "$cid:/tmp/coder-direct"
 docker exec --user "$user" "$cid" ln -sfn "$folder" /tmp/coder-workspace
+echo "[Docker] Dev Container ${cid:0:12} pronto. Usuário $user, pasta $folder."
+finish_log
+docker cp /tmp/provision.log "$cid:/tmp/coder-provision.log"
 export CODER_AGENT_TOKEN="$agent_token"
 docker exec -d --user "$user" --workdir "$folder" -e CODER_AGENT_TOKEN -e CODER_AGENT_URL \
   "$cid" /tmp/coder-direct agent
