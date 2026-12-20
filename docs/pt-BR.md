@@ -1,6 +1,6 @@
 # docker-devcontainer-host · Coder a partir de um repositório
 
-O formulário pede a URL Git e a branch ou tag inicial opcional. Substitua o endereço de exemplo. Use HTTPS para repositórios externos. O clone fica em <prefixo>/<UUID>/workspaces/<nome>. O workspace reutiliza o clone e preserva edições locais. Atualize o código pelo Git no próprio ambiente.
+O formulário pede a URL Git e a branch ou tag inicial opcional. Substitua o endereço de exemplo. Use HTTPS para repositórios externos. O clone fica em `<prefixo>/<UUID>/workspaces/<nome>`. O workspace reutiliza o clone e preserva edições locais. Atualize o código pelo Git no próprio ambiente.
 
 ## Prefixo no Arcane
 
@@ -39,13 +39,13 @@ O auxiliar é removido após cada operação. Ao parar, o Coder interrompe os co
 
 ## Nomes dos contêineres
 
-A v9 usa o prefixo coder-<usuário>-<workspace> em minúsculas. O contêiner único recebe esse nome. No Compose, o auxiliar acrescenta o nome do serviço e o número da réplica, por exemplo coder-pilot-projeto-db-1. O auxiliar temporário usa o sufixo -runner.
+A v9 usa o prefixo `coder-<usuário>-<workspace>` em minúsculas. O contêiner único recebe esse nome. No Compose, o auxiliar acrescenta o nome do serviço e o número da réplica, por exemplo `coder-pilot-projeto-db-1`. O auxiliar temporário usa o sufixo -runner.
 
 Os nomes dos serviços são aplicados após devcontainer up, inclusive aos contêineres reutilizados. Ao renomear um workspace no Coder, pare e inicie para atualizar os nomes no Docker. O projeto Compose, as labels de identificação, os volumes e os diretórios continuam vinculados ao UUID. Se um nome já estiver ocupado, o Docker rejeita a operação e o build registra o conflito.
 
 ## Volumes dos serviços
 
-Antes de iniciar o Dev Container ele resolve o Compose, gera state/volumes.json e prepara pastas em <prefixo>/<UUID>/volumes/<nome>. O driver local do Docker faz o bind automaticamente. Volumes compartilhados entre serviços do mesmo projeto usam a mesma pasta. Cada UUID tem armazenamento próprio.
+Antes de iniciar o Dev Container ele resolve o Compose, gera `state/volumes.json` e prepara pastas em `<prefixo>/<UUID>/volumes/<nome>`. O driver local do Docker faz o bind automaticamente. Volumes compartilhados entre serviços do mesmo projeto usam a mesma pasta. Cada UUID tem armazenamento próprio.
 
 A regra abrange volumes locais padrão do Compose e montagens nomeadas em mounts do devcontainer.json, em texto ou objeto. Use nomes literais para volumes. Volumes externos, drivers personalizados, driver_opts existentes, binds e tmpfs seguem a configuração do projeto. A fonte Volumes mostra os caminhos e as montagens verificadas.
 

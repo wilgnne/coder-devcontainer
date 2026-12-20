@@ -25,3 +25,13 @@ For integration tests, use a disposable Coder deployment and dedicated Docker ho
 ## Publishing the runner
 
 Changes to runner files or the workflow on main publish the main tag and a commit-specific tag. Manual runs are also available. For a release, update the numbered image tag in main.tf and the installation guides, then push the matching Git tag (for example, v11). Wait for the publish workflow and verify anonymous pulls before distributing the template. Keep release tags immutable. The host caches each version by tag.
+
+## Packaging the Coder template
+
+Keep the public README free of YAML front matter. Generate the release archive from a clean checkout so Coder receives the display name, icon, description and tags from `docs/coder-frontmatter.yaml`.
+
+```sh
+./scripts/package.sh > coder-devcontainer.tar.gz
+```
+
+Extract this archive before running `coder templates push` to include the template metadata.

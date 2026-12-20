@@ -1,10 +1,3 @@
----
-display_name: Docker Dev Containers (Host)
-description: Launch a repository's Dev Container on the host Docker daemon with persistent workspace storage.
-icon: /icon/docker.png
-tags: [docker, devcontainer, gpu, kvm]
----
-
 # coder-devcontainer
 
 [Português](docs/pt-BR.md) · [Releases](https://github.com/wilgnne/coder-devcontainer/releases) · [History](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
