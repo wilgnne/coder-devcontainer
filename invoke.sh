@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+api() {
+  curl --silent --show-error --fail-with-body --unix-socket /var/run/docker.sock "$@" 
+}
+url=http://localhost/v1.47/containers
+response=$(printf '%s' "$REQUEST" | api -H 'Content-Type: application/json' --data-binary @- "$url/create") || {
+  echo "$response" >&2
+  exit 1
+}
+id=$(printf '%s' "$response" | sed -n 's/^.*"Id":"\([0-9a-f]*\)".*$/\1/p')
+test -n "$id"
+trap 'api -X DELETE "$url/$id?force=true" >/dev/null' EXIT
+api -X POST "$url/$id/start"
+status=$(api -X POST "$url/$id/wait")
+case "$status" in
+  *'"StatusCode":0,'*|*'"StatusCode":0}'*) echo "Operação concluída" ;;
+  *) api "$url/$id/logs?stdout=true&stderr=true&tail=35" >&2; exit 1 ;;
+esac
