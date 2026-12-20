@@ -8,6 +8,20 @@ if [ "${1:-}" = follow ]; then
   id=$(cat .runner-id)
   rm .runner-id
 else
+  # The CLI and host daemon must resolve the same absolute project paths.
+  case "$REQUEST" in
+    *'"Target":"__CODER_VOLUME_MOUNTPOINT__"'*)
+      volume=$(api -H 'Content-Type: application/json' -d '{"Name":"coder-workspaces","Driver":"local"}' \
+        http://localhost/v1.47/volumes/create)
+      mountpoint=$(printf '%s' "$volume" | sed -n 's|.*"Mountpoint":"\(/[^"]*\)".*|\1|p')
+      case "$mountpoint" in
+        *[!A-Za-z0-9_./-]*|'') echo 'Mountpoint Docker inválido' >&2; exit 1 ;;
+        */coder-workspaces/_data) ;;
+        *) echo 'É necessário um volume Docker local chamado coder-workspaces' >&2; exit 1 ;;
+      esac
+      REQUEST=$(printf '%s' "$REQUEST" | sed "s|\"Target\":\"__CODER_VOLUME_MOUNTPOINT__\"|\"Target\":\"$mountpoint\"|")
+      ;;
+  esac
   response=$(printf '%s' "$REQUEST" | api -H 'Content-Type: application/json' --data-binary @- "$url/create") || {
     echo "$response" >&2
     exit 1

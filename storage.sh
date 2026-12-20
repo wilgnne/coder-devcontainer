@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
-root=${WORKSPACE_STORAGE_ROOT:-/tank/docker/coder-workspaces}
+if [ -z "${WORKSPACE_STORAGE_ROOT:-}" ]; then
+  echo '{"root":"coder-workspaces"}'
+  exit 0
+fi
+root=$WORKSPACE_STORAGE_ROOT
 root=${root%/}
 case "$root/" in
   *[!A-Za-z0-9_./-]*|*//*|*/../*|*/./*|/tank/)

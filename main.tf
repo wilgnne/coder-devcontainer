@@ -65,8 +65,13 @@ resource "terraform_data" "storage" {
 
 locals {
   root = terraform_data.storage.output
+  storage_mount = local.root == "coder-workspaces" ? {
+    Type = "volume", Source = local.root, Target = "__CODER_VOLUME_MOUNTPOINT__"
+    } : {
+    Type = "bind", Source = local.root, Target = local.root
+  }
   runner = {
-    Image = "local/coder-repo-runner:v5"
+    Image = "local/coder-repo-runner:v6"
     Tty   = true
     Env = [
       "WORKSPACE_ID=${data.coder_workspace.me.id}",
@@ -74,7 +79,7 @@ locals {
     ]
     HostConfig = {
       Mounts = [
-        { Type = "bind", Source = local.root, Target = local.root },
+        local.storage_mount,
         { Type = "bind", Source = "/var/run/docker.sock", Target = "/var/run/docker.sock" }
       ]
     }

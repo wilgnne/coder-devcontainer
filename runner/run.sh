@@ -1,14 +1,17 @@
 #!/bin/bash
 set -euo pipefail
-root="${WORKSPACE_STORAGE_ROOT:-/tank/docker/coder-workspaces}"
+root="${WORKSPACE_STORAGE_ROOT:?}"
+if [[ "$root" == coder-workspaces ]]; then
+  root=$(docker volume inspect coder-workspaces --format '{{.Mountpoint}}')
+  mountpoint -q "$root" || { echo "Volume coder-workspaces ausente" >&2; exit 1; }
+elif [[ "$1" == start && $(stat -f -c %T "$root") != zfs ]]; then
+  echo "O prefixo configurado requer ZFS montado." >&2
+  exit 1
+fi
 base="$root/$WORKSPACE_ID"
 project="coder-${WORKSPACE_ID}"
 export COMPOSE_PROJECT_NAME="$project"
 label="coder.direct.workspace=$WORKSPACE_ID"
-if [[ "$1" == start && $(stat -f -c %T "$root") != zfs ]]; then
-  echo "O armazenamento dos workspaces requer ZFS montado." >&2
-  exit 1
-fi
 mkdir -p "$base"
 exec 9>"$base/.lock"
 flock -w 60 9
@@ -56,6 +59,7 @@ stop_failed_start() {
   if [[ -n "$logger" ]]; then finish_log; fi
 }
 trap stop_failed_start EXIT
+echo "[Volumes] Armazenamento: $WORKSPACE_STORAGE_ROOT ($root)"
 agent_token="$AGENT_TOKEN"
 unset AGENT_TOKEN
 repo_name=$(basename "${REPOSITORY%.git}")
