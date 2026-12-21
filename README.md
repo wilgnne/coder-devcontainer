@@ -23,6 +23,10 @@ Enter a Git URL and an optional branch or tag. The repository’s `devcontainer.
 > [!WARNING]
 > Use a dedicated Docker host with trusted users and repositories. Project hooks can control Docker and access other workspace data. Read the [security model](SECURITY.md) before installing.
 
+## Optional Orca workspace
+
+Enable **Orca Web + Codex** when creating a workspace from this revision. The Coder agent starts Orca 1.4.317 in the development container. Open **Parear Orca Desktop** to pair over WSS or **Orca Web** for the browser. See [setup, permissions and sandbox checks](docs/configuration.md#orca-web-and-codex). The v10 release predates this option.
+
 ## Quick start
 
 ### 1. Prepare the host

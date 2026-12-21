@@ -27,7 +27,7 @@ function checkVolume(name, device) {
   }
 }
 
-function prepare(config, file, state) {
+function prepare(config, file, state, profile) {
   const project = process.env.COMPOSE_PROJECT_NAME;
   const root = directory(path.dirname(state), 'volumes');
   const existing = new Set(docker('volume', 'ls', '-q').split('\n'));
@@ -44,11 +44,16 @@ function prepare(config, file, state) {
     return device;
   }
 
+  const overrides = {volumes: compose};
   if (config.dockerComposeFile) {
     const files = [].concat(config.dockerComposeFile).flatMap(value =>
       ['-f', path.resolve(path.dirname(file), value)]);
     const model = JSON.parse(docker('compose', '--profile', '*', ...files,
       'config', '--format', 'json', '--no-env-resolution'));
+    const opts = model.services[config.service]?.security_opt || [];
+    if (profile && !opts.some(arg => /^seccomp[=:]/.test(arg))) {
+      overrides.services = {[config.service]: {security_opt: ['seccomp=' + profile]}};
+    }
     for (const [key, settings] of Object.entries(model.volumes || {})) {
       const volume = settings || {};
       if (volume.external || (volume.driver && volume.driver !== 'local') ||
@@ -100,7 +105,7 @@ function prepare(config, file, state) {
 
   if (config.mounts) config.mounts = config.mounts.map(rewrite);
   if (config.workspaceMount) config.workspaceMount = rewrite(config.workspaceMount);
-  fs.writeFileSync(path.join(state, 'volumes.json'), JSON.stringify({volumes: compose}));
+  fs.writeFileSync(path.join(state, 'volumes.json'), JSON.stringify(overrides));
   fs.writeFileSync(path.join(state, 'planned.json'), JSON.stringify({entries: [...planned], required: [...required]}));
   console.log('[Volumes] Volumes gerenciados: ' + planned.size);
 }

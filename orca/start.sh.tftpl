@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+trap 'status=$?; echo "Orca startup failed at line $LINENO (exit $status). Inspect the Install and start Orca Web script log in Coder." >&2; exit "$status"' ERR
+cd -P /tmp/coder-workspace
+printf 'Preparing Orca as %s in %s\n' "$(id -un)" "$PWD"
+
+# Coder starts this script in the agent's workspace directory. Resolve it
+# through Git rather than assuming /workspaces/<repository-name>.
+project=$(git rev-parse --show-toplevel)
+metadata=$(git rev-parse --path-format=absolute --git-common-dir)
+state="$metadata/coder-orca-web"
+mkdir -p "$state"
+chmod 700 "$state"
+
+# Stop a previous installation using its original configuration before updating.
+if command -v orca-web >/dev/null 2>&1; then
+  orca-web stop
+fi
+
+staging=$(mktemp -d)
+trap 'rm -rf "$staging"' EXIT
+%{ for name, content in runtime_files ~}
+mkdir -p "$staging/$(dirname '${name}')"
+printf '%s' '${content}' | base64 --decode > "$staging/${name}"
+%{ endfor ~}
+
+
+# Elevate installation only. The Orca process below inherits this agent
+# session's entire environment, including GitSSH and user/template variables.
+if [ "$(id -u)" -eq 0 ]; then
+  bash "$staging/install-runtime.sh" '${orca_version}' "$state" "$(id -un)"
+else
+  command -v sudo >/dev/null && sudo -n true || {
+    echo 'Orca installation requires root or passwordless sudo in the devcontainer.' >&2
+    exit 1
+  }
+  sudo -n bash "$staging/install-runtime.sh" '${orca_version}' "$state" "$(id -un)"
+fi
+
+node -e 'if (Number(process.versions.node.split(".")[0]) < 18) { console.error("Orca gateway requires Node.js 18 or newer in the remote user PATH."); process.exit(1); }'
+echo "Orca installed; starting the backend and gateways."
+cd "$project"
+export ORCA_WEB_PROJECT_ROOT="$project"
+/usr/local/bin/orca-web start

@@ -98,3 +98,7 @@ sh -c 'exec 3<>/dev/kvm'
 O build do Coder acompanha a saída do Git, da CLI Dev Containers e do Docker durante o provisionamento. Se o clone ou a criação falhar antes da conexão do agente, procure o erro no histórico do build. Quando o agente se conecta, a aba Logs recebe o registro dessa inicialização nas fontes Git, Dev Containers, Docker e Volumes. A fonte Inicialização do Dev Container mostra o usuário, a pasta e os diagnósticos dos dispositivos disponíveis. Em reinicializações, o Git registra o reaproveitamento do clone.
 
 O registro do agente mantém até 32 kB de Git, 160 kB de Dev Containers, 192 kB de Docker e 32 kB de Volumes, preservando o início e o fim. A coleta inclui o build, o estado dos contêineres e os hooks da CLI. A saída contínua das aplicações fica nos próprios serviços. O filtro mascara tokens conhecidos e padrões comuns de credenciais. Evite imprimir segredos em hooks e Dockerfiles.
+
+## Orca Web e Codex
+
+Ao criar um workspace, habilite **Orca Web + Codex** para instalar o runtime no Dev Container. O agente é `main`. Use o botão privado **Parear Orca Desktop** para obter o link WSS. O gateway Web é público e usa autenticação do Orca. Faça o login da conta no próprio ambiente remoto. Consulte os [requisitos e ajustes de segurança](configuration.md#orca-web-and-codex).

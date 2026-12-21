@@ -50,6 +50,17 @@ else
   id=$(printf '%s' "$response" | sed -n 's/^.*"Id":"\([0-9a-f]*\)".*$/\1/p')
   test -n "$id"
   if [ "${1:-}" = create ]; then
+    if [ "${ORCA:-false}" = true ]; then
+      # Supply the opt-in policy to an unstarted v10 runner without rebuilding its image.
+      if ! (
+        tar -C runner -cf .orca-policy.tar seccomp.json config.cjs volumes.cjs || exit 1
+        api -X PUT -H 'Content-Type: application/x-tar' --data-binary @.orca-policy.tar "$url/$id/archive?path=/opt/coder"
+      ); then
+        api -X DELETE "$url/$id" >/dev/null
+        exit 1
+      fi
+      rm .orca-policy.tar
+    fi
     printf '%s' "$id" > .runner-id
     exit 0
   fi

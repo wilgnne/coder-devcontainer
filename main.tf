@@ -125,7 +125,7 @@ resource "terraform_data" "runtime" {
 
   provisioner "local-exec" {
     command     = "sh ./invoke.sh create"
-    environment = { REQUEST = sensitive(jsonencode(local.start)) }
+    environment = { REQUEST = sensitive(jsonencode(local.start)), ORCA = tostring(local.orca_enabled) }
   }
 
   provisioner "local-exec" {
