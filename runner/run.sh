@@ -91,11 +91,13 @@ if [[ ! -d "$repo/.git" ]]; then
   case "$REPOSITORY" in
     http://*|https://*) clone ;;
     ssh://*|*@*:*)
-      printf '%s\n' "$SSH_KNOWN_HOSTS" > /tmp/coder-known-hosts
+      known_hosts="$state/known_hosts"
+      touch "$known_hosts"
+      chmod 600 "$known_hosts"
       CODER_AGENT_TOKEN="$agent_token" GIT_SSH_VARIANT=ssh \
-        GIT_SSH_COMMAND="/tmp/coder gitssh -- -oBatchMode=yes -oStrictHostKeyChecking=yes -oUserKnownHostsFile=/tmp/coder-known-hosts" \
+        GIT_SSH_COMMAND="/tmp/coder gitssh -- -oBatchMode=yes -oStrictHostKeyChecking=accept-new -oUserKnownHostsFile=$known_hosts" \
         clone || {
-          echo "[Git] Verifique ssh_known_hosts e o acesso da chave SSH do Coder ao repositório." >&2
+          echo "[Git] Verifique a identidade do servidor em $known_hosts e o acesso da chave SSH do Coder ao repositório." >&2
           exit 1
         }
       ;;

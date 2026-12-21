@@ -6,7 +6,7 @@
 
 For SSH, register the workspace owner's public key from **Coder → Settings → SSH Keys** with the Git provider. Use `git@github.com:owner/repo.git` or `ssh://git@git.example.org:2222/team/repo.git`. The runner uses Coder's `gitssh` for the initial clone. No GitHub integration is required for SSH. Only run trusted projects since the agent can obtain the owner's Git key.
 
-The default `ssh_known_hosts` template variable pins [GitHub's Ed25519 host key](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints). For other hosts, supply verified OpenSSH known_hosts lines, one per line. Use `[git.example.org]:2222` for a custom port. Setting the variable replaces the entire list. Unknown or changed keys block the clone. The Dev Container maintains its own host trust settings for subsequent operations.
+The runner uses `StrictHostKeyChecking=accept-new`. It trusts the first key it sees for each SSH host and port and stores it in `<storage-root>/<workspace-UUID>/state/known_hosts`. A first connection can be intercepted. After a key change, verify the new fingerprint independently before removing the old entry. Each workspace starts with its own trust history. Existing checkouts skip the clone and the Dev Container uses its own SSH settings. Remove any previous `ssh_known_hosts` template override when upgrading.
 
 For private GitHub repositories over HTTPS, configure GitHub external authentication in Coder and append `--variable github_auth_id=YOUR_INTEGRATION_ID` to the push command. The token is used for the initial HTTPS clone from github.com. Configure developer credentials separately for later Git operations.
 

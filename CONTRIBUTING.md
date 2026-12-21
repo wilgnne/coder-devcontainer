@@ -24,10 +24,10 @@ For integration tests, use a disposable Coder deployment and dedicated Docker ho
 
 ### Private SSH clones
 
-On the disposable deployment, authorize only the test user's Coder public key on a private Git repository. Configure the template's `ssh_known_hosts` with verified host keys. Test each initial clone with a fresh workspace UUID.
+On the disposable deployment, authorize only the test user's Coder public key on a private Git repository. Use two fresh workspace UUIDs.
 
 - Clone using both `git@host:team/repo.git` and `ssh://git@host:2222/team/repo.git`. Verify the requested branch and unmodified origin URL.
-- Remove the host key from the test template, then separately revoke repository access. Each case must fail before Dev Container startup, remove the incomplete checkout and omit key material from logs.
+- Check that each UUID has its own `state/known_hosts` with mode 0600. Retry a failed clone with the same UUID after rotating the test server key. SSH must reject the changed key. Verify that a fresh UUID accepts it. Confirm that access denial removes the incomplete checkout and logs omit key material.
 - Restart an existing clone with a local edit and verify it survives without SSH access.
 
 ## Releases
