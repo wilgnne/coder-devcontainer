@@ -114,7 +114,7 @@ async function desktop(t, { clipboardFails = false, unavailable = false, origin 
   element('public-url').value = 'https://92f01roc-orca--orca-web--developer.coder.example.test';
   let copied;
   const context = vm.createContext({ crypto: webcrypto, TextEncoder, btoa, URLSearchParams, URL,
-    location: { origin },
+    location: { origin, replace(url) { this.target = url; } },
     document: { getElementById: element },
     navigator: { clipboard: { async writeText(text) { if (clipboardFails) throw new Error(); copied = text; } } },
     fetch: path => fetch(base + path) });
@@ -123,8 +123,8 @@ async function desktop(t, { clipboardFails = false, unavailable = false, origin 
   vm.runInContext(await asset.text(), context);
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/initialize\(\);\s*$/, '');
   vm.runInContext(script, context);
-  await vm.runInContext('load()', context);
-  return { base, element, copied: () => copied };
+  await vm.runInContext(origin.includes('orca-open--') ? 'initialize()' : 'load()', context);
+  return { base, element, target: context.location.target, copied: () => copied };
 }
 
 test('desktop produces a native URL and local QR, copies the same offer and can refresh', async t => {
@@ -228,11 +228,33 @@ test('Coder hash derives the correct public app URL and initializes the editable
   const html = await (await fetch(base)).text();
   assert.ok(!html.includes('__ORCA_AGENT_NAME_JSON__'));
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-  const functions = script.slice(0, script.indexOf('const status ='));
+  const functions = script.slice(0, script.indexOf('const direct ='));
   const context = vm.createContext({ crypto: webcrypto, TextEncoder, URL });
   vm.runInContext(functions, context);
   assert.equal(await vm.runInContext("coderAppURL('https://orca-pair--example--developer.coder.example.test', agentName, 'orca')", context),
     'https://orca--example--developer.coder.example.test');
   assert.equal(await vm.runInContext("coderAppURL('https://330ol4ul-orca-pair--orca-web--developer.coder.example.test', agentName, 'orca')", context),
     'https://92f01roc-orca--orca-web--developer.coder.example.test');
+});
+
+test('Abrir Orca redirects to native pairing without displaying the offer', async t => {
+  for (const prefix of ['', '12345678-']) {
+    const origin = 'https://' + prefix + 'orca-open--orca-web--developer.coder.example.test';
+    const { target, element } = await desktop(t, { origin });
+    const url = new URL(target);
+    assert.equal(url.protocol, 'orca:');
+    assert.equal(url.hostname, 'pair');
+    const offer = JSON.parse(Buffer.from(url.searchParams.get('code'), 'base64url'));
+    assert.equal(offer.endpoint, 'wss://' + (prefix ? '92f01roc-' : '') + 'orca--orca-web--developer.coder.example.test');
+    assert.equal(offer.deviceToken, 'test-only');
+    assert.equal(element('manual').hidden, true);
+    assert.equal(element('url').value, '');
+    assert.equal(element('qr').hidden, true);
+  }
+});
+
+test('Abrir Orca stays on the private page when pairing is unavailable', async t => {
+  const { target, element } = await desktop(t, { origin: 'https://orca-open--workspace.coder.example', unavailable: true });
+  assert.equal(target, undefined);
+  assert.match(element('opening-status').textContent, /Não foi possível/);
 });
