@@ -65,6 +65,8 @@ For Compose, add `gpus: all` and/or `devices: ["/dev/kvm:/dev/kvm:rw"]` to the r
 
 ## Orca Web and Codex
 
+<img src="orca.png" alt="Orca ADE" width="48">
+
 Package this checkout with `scripts/package.sh zip > template.zip` and upload the archive to Coder. Choose `orca=true` at creation. Existing workspaces default to false. This option is immutable because it changes the container security profile at creation. Keep existing environments until you have migrated any uncommitted work.
 
 The deployment needs public Coder apps and wildcard HTTPS with WebSocket upgrades. Use a trusted Debian or Ubuntu Dev Container with Bash, Git, APT, root or passwordless sudo, and a writable Git checkout. The installer downloads checksum-pinned Orca 1.4.317 and the full Codex CLI 0.179.0 package when Codex is absent. A preinstalled Codex takes precedence. The profile under `.git/coder-orca-web/profile` is private to the workspace user. Deleting its checkout removes the profile. Treat backups as credentials.
@@ -73,9 +75,10 @@ The deployment needs public Coder apps and wildcard HTTPS with WebSocket upgrade
 | --- | --- | --- |
 | Orca Web | 6770 | Public gateway with native Orca authentication |
 | Orca backend | 6771 | Internal only |
+| Abrir Orca | 6772 | Workspace owner |
 | Parear Orca Desktop | 6772 | Workspace owner |
 
-Use the private pairing app to connect Orca Desktop. Keep pairing links out of logs. In a trusted workspace terminal, use `orca-web cli account add --agent codex` for managed sign-in. Desktop accounts stay on their own host. For standalone CLI use `codex login --device-auth`. No account is bundled.
+Use **Abrir Orca** to open the pairing confirmation in Orca Mobile. Use **Parear Orca Desktop** to connect Orca Desktop. Keep pairing links out of logs. In a trusted workspace terminal, use `orca-web cli account add --agent codex` for managed sign-in. Desktop accounts stay on their own host. For standalone CLI use `codex login --device-auth`. No account is bundled.
 
 The v11 runner includes a seccomp policy. It applies this policy only to the project container or selected Compose development service. Existing project seccomp declarations take priority and can still block sandboxing. The policy adapts [Moby's default profile](https://github.com/moby/profiles/blob/8c7b0d245fcc96dcb12ded02e1c2a976933cda90/seccomp/default.json) under [Apache 2.0](../orca/LICENSE.moby). It also permits clone, unshare, mount, umount2 and pivot_root for bubblewrap. This increases kernel exposure. The template grants no extra capabilities, leaves seccomp filtering enabled and requires a host that allows unprivileged user namespaces. A host LSM or outer Docker policy may still restrict them.
 

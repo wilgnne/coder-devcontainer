@@ -108,4 +108,4 @@ O registro do agente mantém até 32 kB de Git, 160 kB de Dev Containers, 192 kB
 
 ## Orca Web e Codex
 
-Ao criar um workspace, habilite **Orca Web + Codex** para instalar o runtime no Dev Container. O agente é `main`. Use o botão privado **Parear Orca Desktop** para obter o link WSS. O gateway Web é público e usa autenticação do Orca. Faça o login da conta no próprio ambiente remoto. Consulte os [requisitos e ajustes de segurança](configuration.md#orca-web-and-codex).
+Ao criar um workspace, habilite **Orca Web + Codex** para instalar o runtime no Dev Container. O agente é `main`. No celular, use **Abrir Orca** para confirmar o pareamento no aplicativo. Use o botão privado **Parear Orca Desktop** para obter o link WSS. O gateway Web é público e usa autenticação do Orca. Faça o login da conta no próprio ambiente remoto. Consulte os [requisitos e ajustes de segurança](configuration.md#orca-web-and-codex).

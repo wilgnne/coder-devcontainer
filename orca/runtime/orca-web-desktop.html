@@ -20,7 +20,8 @@
   a { color: #b1edd9; }
   .note { color: #b6c2d2; font-size: 14px; }
 </style>
-<main>
+<main id="opening" hidden><h1>Abrir Orca</h1><p id="opening-status" role="status">Abrindo o Orca…</p></main>
+<main id="manual" hidden>
   <p>ORCA · SERVIDOR REMOTO</p>
   <h1>Parear Orca Desktop</h1>
   <p>Conecte seu desktop ao Orca que já está rodando neste workspace.</p>
@@ -49,11 +50,11 @@ const agentName = __ORCA_AGENT_NAME_JSON__;
 async function coderAppURL(origin, name, slug) {
   const url = new URL(origin);
   // Terraform-managed apps can use the plain slug without an agent hash.
-  if (url.hostname.startsWith('orca-pair--')) {
-    url.hostname = url.hostname.replace(/^orca-pair--/, slug + '--');
+  if (/^orca-(pair|open)--/.test(url.hostname)) {
+    url.hostname = url.hostname.replace(/^orca-(pair|open)--/, slug + '--');
     return url.origin;
   }
-  if (!/^[0-9a-v]{8}-orca-pair--/.test(url.hostname)) throw new Error('Abra pelo botão do Coder.');
+  if (!/^[0-9a-v]{8}-orca-(pair|open)--/.test(url.hostname)) throw new Error('Abra pelo botão do Coder.');
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(name + '/' + slug)));
   const alphabet = '0123456789abcdefghijklmnopqrstuv';
   let prefix = '', bits = 0, value = 0;
@@ -61,10 +62,13 @@ async function coderAppURL(origin, name, slug) {
     value = (value << 8) | byte; bits += 8;
     while (bits >= 5) { bits -= 5; prefix += alphabet[(value >>> bits) & 31]; }
   }
-  url.hostname = url.hostname.replace(/^[0-9a-v]{8}-orca-pair--/, prefix + '-' + slug + '--');
+  url.hostname = url.hostname.replace(/^[0-9a-v]{8}-orca-(pair|open)--/, prefix + '-' + slug + '--');
   return url.origin;
 }
-const status = document.getElementById('status');
+const direct = /^(?:[0-9a-v]{8}-)?orca-open--/.test(new URL(location.origin).hostname);
+document.getElementById(direct ? 'opening' : 'manual').hidden = false;
+if (direct) document.title = 'Abrir Orca';
+const status = document.getElementById(direct ? 'opening-status' : 'status');
 const field = document.getElementById('url');
 const copy = document.getElementById('copy');
 const reload = document.getElementById('reload');
@@ -92,6 +96,11 @@ async function load() {
     const bytes = new TextEncoder().encode(JSON.stringify(offer));
     const code = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const url = 'orca://pair?' + new URLSearchParams({code});
+    if (direct) {
+      status.textContent = 'Abrindo o Orca…';
+      location.replace(url);
+      return;
+    }
     const image = qrcode(0, 'L');
     image.addData(url); image.make();
     qr.innerHTML = image.createSvgTag({cellSize: 4, margin: 16, scalable: true});
@@ -100,7 +109,7 @@ async function load() {
     web.hidden = false;
     status.textContent = 'Link pronto para parear.';
   } catch {
-    status.textContent = 'Não foi possível carregar o pareamento. Verifique o servidor e clique em Atualizar.';
+    status.textContent = direct ? 'Não foi possível abrir o Orca. Tente novamente pelo Coder.' : 'Não foi possível carregar o pareamento. Verifique o servidor e clique em Atualizar.';
   } finally { reload.disabled = false; submit.disabled = false; }
 }
 copy.addEventListener('click', async () => {
@@ -117,7 +126,7 @@ reload.addEventListener('click', load);
 async function initialize() {
   try { publicURL.value = await coderAppURL(location.origin, agentName, 'orca'); }
   catch {
-    status.textContent = 'Informe a URL pública do Orca e clique em Gerar link de acesso.';
+    status.textContent = direct ? 'Não foi possível identificar o endereço do Orca.' : 'Informe a URL pública do Orca e clique em Gerar link de acesso.';
     return;
   }
   await load();
