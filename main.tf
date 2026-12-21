@@ -95,8 +95,15 @@ locals {
       ]
     }
   }
+  # The server registers agent credentials only after Terraform returns.
+  ssh_clone = !startswith(data.coder_parameter.repository.value, "http://") && !startswith(data.coder_parameter.repository.value, "https://")
   start = merge(local.runner, {
-    Cmd = ["start"]
+    Hostname = local.ssh_clone ? "coder-${data.coder_workspace.me.id}-bootstrap-runner" : local.runner.Hostname
+    HostConfig = merge(local.runner.HostConfig, {
+      AutoRemove = local.ssh_clone
+    })
+    Labels = local.ssh_clone ? { "coder.direct.bootstrap" = data.coder_workspace.me.id } : {}
+    Cmd    = ["start"]
     Env = concat(local.runner.Env, [
       "CODER_ENABLE_ORCA=${local.orca_enabled}",
       "REPOSITORY=${data.coder_parameter.repository.value}",
@@ -130,7 +137,7 @@ resource "terraform_data" "runtime" {
   }
 
   provisioner "local-exec" {
-    command = "sh ./invoke.sh follow"
+    command = local.ssh_clone ? "sh ./invoke.sh detach" : "sh ./invoke.sh follow"
   }
 
   provisioner "local-exec" {
