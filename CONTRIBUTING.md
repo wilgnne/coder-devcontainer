@@ -30,6 +30,7 @@ On the disposable deployment, authorize only the test user's Coder public key on
 - Request a nonexistent branch and verify the agent logs report the clone failure and Docker removes the runner. Stop another workspace during bootstrap and verify no runner or project container remains running.
 - Clone using both `git@host:team/repo.git` and `ssh://git@host:2222/team/repo.git`. Verify the requested branch and unmodified origin URL.
 - Check that each UUID has its own `state/known_hosts` with mode 0600. Retry a failed clone with the same UUID after rotating the test server key. SSH must reject the changed key. Verify that a fresh UUID accepts it. Confirm that access denial removes the incomplete checkout and logs omit key material.
+- In a disposable private repository, push a new commit from a second checkout. As the Dev Container remote user, run `git pull --ff-only`, commit a change and push to a test branch. Verify both commit IDs from the server. Restart and check that unrelated known_hosts entries remain intact and the server key appears once. A rotated server key must still fail verification.
 - Restart an existing clone with a local edit and verify it survives without SSH access.
 
 ## Releases
