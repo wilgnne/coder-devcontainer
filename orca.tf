@@ -21,6 +21,7 @@ resource "coder_script" "orca_web" {
   count              = local.orca_count
   agent_id           = coder_agent.main.id
   display_name       = "Install and start Orca Web"
+  icon               = "/icon/openai-codex.svg"
   run_on_start       = true
   start_blocks_login = true
   timeout            = 1200
