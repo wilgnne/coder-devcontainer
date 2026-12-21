@@ -9,7 +9,7 @@ import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import { createGateway } from './orca-web-gateway.mjs';
 
-async function fixture(t, { privatePairing = true } = {}) {
+async function fixture(t, { privatePairing = true, mobileOffer } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'orca-gateway-'));
   const logPath = join(dir, 'server.log');
   const offer = { v: 2, endpoint: 'ws://127.0.0.1:6771', deviceToken: 'test-only', hostDescriptor: { name: 'máquina' } };
@@ -28,6 +28,7 @@ async function fixture(t, { privatePairing = true } = {}) {
     backendPort: backend.address().port,
     logPath,
     privatePairing,
+    mobileOffer: mobileOffer ?? (() => { throw new Error("Unexpected mobile request"); }),
     projectRoot: '/workspaces/orca-web',
     serverName: 'Coder - workspace-teste',
   });
@@ -97,7 +98,12 @@ test('WebSocket upgrades and bidirectional traffic pass through the gateway', { 
 });
 
 async function desktop(t, { clipboardFails = false, unavailable = false, origin = 'https://orca-pair--workspace.coder.example' } = {}) {
-  const { base, logPath } = await fixture(t);
+  const { base, logPath } = await fixture(t, {
+    mobileOffer: async () => {
+      if (unavailable) throw new Error('Unavailable');
+      return { scope: 'mobile', deviceToken: 'mobile-only', endpoint: 'ws://127.0.0.1:6771' };
+    },
+  });
   if (unavailable) writeFileSync(logPath, '');
   const response = await fetch(base + '/__orca/desktop');
   assert.equal(response.status, 200);
@@ -117,7 +123,7 @@ async function desktop(t, { clipboardFails = false, unavailable = false, origin 
     location: { origin, replace(url) { this.target = url; } },
     document: { getElementById: element },
     navigator: { clipboard: { async writeText(text) { if (clipboardFails) throw new Error(); copied = text; } } },
-    fetch: path => fetch(base + path) });
+    fetch: (path, options) => fetch(base + path, options) });
   const asset = await fetch(base + '/__orca/qrcode.js');
   assert.equal(asset.status, 200);
   vm.runInContext(await asset.text(), context);
@@ -246,7 +252,8 @@ test('Abrir Orca redirects to native pairing without displaying the offer', asyn
     assert.equal(url.hostname, 'pair');
     const offer = JSON.parse(Buffer.from(url.searchParams.get('code'), 'base64url'));
     assert.equal(offer.endpoint, 'wss://' + (prefix ? '92f01roc-' : '') + 'orca--orca-web--developer.coder.example.test');
-    assert.equal(offer.deviceToken, 'test-only');
+    assert.equal(offer.scope, 'mobile');
+    assert.equal(offer.deviceToken, 'mobile-only');
     assert.equal(element('manual').hidden, true);
     assert.equal(element('url').value, '');
     assert.equal(element('qr').hidden, true);
@@ -257,4 +264,18 @@ test('Abrir Orca stays on the private page when pairing is unavailable', async t
   const { target, element } = await desktop(t, { origin: 'https://orca-open--workspace.coder.example', unavailable: true });
   assert.equal(target, undefined);
   assert.match(element('opening-status').textContent, /Não foi possível/);
+});
+
+test('mobile pairing rejects foreign requests and wrong scopes', async t => {
+  let calls = 0;
+  const { base } = await fixture(t, { mobileOffer: async () => {
+    calls++;
+    return { scope: 'desktop', deviceToken: 'test-only' };
+  } });
+  const headers = { 'X-Orca-Client': 'mobile' };
+  const url = base + '/__orca/pairing';
+  assert.equal((await fetch(url, { headers: { ...headers, Origin: 'https://foreign.example' } })).status, 403);
+  assert.equal(calls, 0);
+  assert.equal((await fetch(url, { headers })).status, 503);
+  assert.equal(calls, 1);
 });

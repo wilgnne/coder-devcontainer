@@ -89,7 +89,8 @@ async function load() {
       status.textContent = 'Informe uma URL pública HTTPS válida, sem caminho, credenciais ou parâmetros.';
       return;
     }
-    const response = await fetch('/__orca/pairing', {cache: 'no-store', credentials: 'same-origin'});
+    const response = await fetch('/__orca/pairing', {cache: 'no-store', credentials: 'same-origin',
+      headers: direct ? { 'X-Orca-Client': 'mobile' } : {}});
     if (!response.ok) throw new Error();
     const offer = await response.json();
     offer.endpoint = publicApp.origin.replace(/^http/, 'ws');
