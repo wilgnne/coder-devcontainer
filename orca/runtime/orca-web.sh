@@ -5,6 +5,11 @@ umask 077
 script=$(realpath "${BASH_SOURCE[0]}")
 export ORCA_WEB_PROJECT_ROOT="${ORCA_WEB_PROJECT_ROOT:-$PWD}"
 project="$ORCA_WEB_PROJECT_ROOT"
+if [[ -n "${CODER_WORKSPACE_NAME:-}" ]]; then
+  server_name="Coder - $CODER_WORKSPACE_NAME"
+else
+  server_name=$(basename "$project")
+fi
 state=$(cat /etc/orca-web-state)
 port=6770
 backend_port=6771
@@ -32,7 +37,7 @@ case "${1:-status}" in
     exec 8>"$state/start.lock"
     flock 8
     if running; then
-      bash "$script" cli host name --name "$(basename "$project")" --json >/dev/null
+      bash "$script" cli host name --name "$server_name" --json >/dev/null
       bash "$script" cli repo add --path "$project" --json >/dev/null
       echo 'Orca Web is already running on port 6770.'
       exit 0
@@ -45,7 +50,7 @@ case "${1:-status}" in
     for ((attempt=0; attempt<90; attempt++)); do
       if running && curl -fs --max-time 1 "http://127.0.0.1:$backend_port/" -o /dev/null && \
           curl -fs --max-time 1 "http://127.0.0.1:6772/__orca/pairing" -o /dev/null; then
-        bash "$script" cli host name --name "$(basename "$project")" --json >/dev/null
+        bash "$script" cli host name --name "$server_name" --json >/dev/null
         bash "$script" cli repo add --path "$project" --json >/dev/null
         echo 'Orca Web ready on port 6770. Open its Coder app for pairing.'
         exit 0
@@ -68,7 +73,7 @@ case "${1:-status}" in
     # Local projects only: use Orca's bundled Node runtime rather than nested SSH.
     export ORCA_SERVE_RUNTIME=orcad
     cd "$project"
-    node "$(dirname "$script")/orca-web-gateway.mjs" 9>&- &
+    ORCA_WEB_SERVER_NAME="$server_name" node "$(dirname "$script")/orca-web-gateway.mjs" 9>&- &
     gateway=$!
     dbus-run-session -- /opt/orca-web/AppRun --no-sandbox \
       "--user-data-dir=$state/profile" serve --port "$backend_port" --bind 127.0.0.1 \

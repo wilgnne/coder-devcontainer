@@ -4,8 +4,15 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { pairingURL } from './orca-web-pair.mjs';
 
-export function createGateway({ backendPort = 6771, logPath, privatePairing = false, projectRoot = process.env.ORCA_WEB_PROJECT_ROOT || process.cwd() } = {}) {
+export function createGateway({
+  backendPort = 6771,
+  logPath,
+  privatePairing = false,
+  projectRoot = process.env.ORCA_WEB_PROJECT_ROOT || process.cwd(),
+  serverName = process.env.ORCA_WEB_SERVER_NAME || basename(resolve(projectRoot)),
+} = {}) {
   const desktopPage = () => readFileSync(new URL('./orca-web-desktop.html', import.meta.url), 'utf8')
+    .replace('__ORCA_SERVER_NAME_HTML__', () => serverName.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'))
     .replace('__ORCA_AGENT_NAME_JSON__', JSON.stringify(basename(resolve(projectRoot))).replaceAll('<', '\\u003c'));
   const server = http.createServer((req, res) => {
     const requestedPath = req.url?.split('?')[0];

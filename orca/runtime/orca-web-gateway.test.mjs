@@ -24,7 +24,13 @@ async function fixture(t, { privatePairing = true } = {}) {
     socket.on('end', () => socket.destroy());
   });
   backend.listen(0, '127.0.0.1'); await once(backend, 'listening');
-  const gateway = createGateway({ backendPort: backend.address().port, logPath, privatePairing, projectRoot: '/workspaces/orca-web' });
+  const gateway = createGateway({
+    backendPort: backend.address().port,
+    logPath,
+    privatePairing,
+    projectRoot: '/workspaces/orca-web',
+    serverName: 'Coder - workspace-teste',
+  });
   gateway.listen(0, '127.0.0.1'); await once(gateway, 'listening');
   t.after(() => { gateway.closeAllConnections(); gateway.close(); backend.closeAllConnections(); backend.close(); rmSync(dir, { recursive: true }); });
   return { base: `http://127.0.0.1:${gateway.address().port}`, logPath };
@@ -174,7 +180,9 @@ for (const path of ['/', '/__orca/desktop/']) {
     const { base } = await fixture(t);
     const response = await fetch(base + path);
     assert.equal(response.status, 200);
-    assert.match(await response.text(), /Parear Orca Desktop/);
+    const html = await response.text();
+    assert.match(html, /Parear Orca Desktop/);
+    assert.match(html, /use <strong>Coder - workspace-teste<\/strong> no campo Nome/);
   });
 }
 
