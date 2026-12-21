@@ -120,6 +120,7 @@ repo_name=$(basename "${REPOSITORY%.git}")
 [[ "$repo_name" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._-]*$ ]] || exit 2
 mkdir -p "$base/workspaces"
 repo="$base/workspaces/$repo_name"
+known_hosts="$state/known_hosts"
 if [[ ! -d "$repo/.git" ]]; then
   tmp=$(mktemp -d "$base/clone.XXXXXXXX")
   args=()
@@ -136,11 +137,10 @@ if [[ ! -d "$repo/.git" ]]; then
     http://*|https://*) clone ;;
     ssh://*|*@*:*)
       phase="o clone SSH (confira a URL, a branch, a chave do Coder e o servidor)"
-      known_hosts="$state/known_hosts"
       touch "$known_hosts"
       chmod 600 "$known_hosts"
       CODER_AGENT_TOKEN="$agent_token" GIT_SSH_VARIANT=ssh \
-        GIT_SSH_COMMAND="/tmp/coder gitssh -- -oBatchMode=yes -oStrictHostKeyChecking=accept-new -oUserKnownHostsFile=$known_hosts" \
+        GIT_SSH_COMMAND="/tmp/coder gitssh -- -oBatchMode=yes -oStrictHostKeyChecking=accept-new -oHashKnownHosts=no -oUserKnownHostsFile=$known_hosts" \
         clone || {
           echo "[Git] Verifique a identidade do servidor em $known_hosts e o acesso da chave SSH do Coder ao repositório." >&2
           exit 1
@@ -209,6 +209,33 @@ node /opt/coder/volumes.cjs "$state" "${workspace_ids[@]}"
 echo "[Dev Containers] devcontainer run-user-commands"
 devcontainer run-user-commands --workspace-folder "$repo" --container-id "$cid" \
   --config "$config" --override-config "$state/override.json" --skip-post-attach
+# Reapply the host trust learned at clone time even when only the container
+# was recreated. Run as remoteUser and keep the private state directory outside.
+if [[ -n "$phase" && -s "$known_hosts" ]]; then
+  phase="a configuração do known_hosts do usuário"
+  docker exec -i --user "$user" "$cid" sh -eu -c '
+    umask 077
+    mkdir -p "${HOME:?}/.ssh"
+    file="$HOME/.ssh/known_hosts"
+    while IFS= read -r entry; do
+      host=${entry%% *}
+      case "$host" in ""|"#"*) continue ;; esac
+      if [ -s "$file" ]; then
+        # Respect existing entries, including hashed hosts and revocations.
+        if ssh-keygen -F "$host" -f "$file" >/dev/null; then
+          continue
+        else
+          # Only status 1 means no match. Do not append on command errors.
+          [ "$?" -eq 1 ] || exit 1
+        fi
+        # A pre-existing file may end without a newline.
+        if [ -n "$(tail -c 1 "$file")" ]; then printf "\n" >> "$file"; fi
+      fi
+      printf "%s\n" "$entry" >> "$file"
+    done
+  ' < "$known_hosts"
+  phase="a inicialização do agente"
+fi
 docker cp /tmp/coder "$cid:/tmp/coder-direct"
 docker exec --user "$user" "$cid" ln -sfn "$folder" /tmp/coder-workspace
 echo "[Docker] Dev Container ${cid:0:12} pronto. Usuário $user, pasta $folder."
