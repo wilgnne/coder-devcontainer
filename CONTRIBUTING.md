@@ -22,6 +22,14 @@ For integration tests, use a disposable Coder deployment and dedicated Docker ho
 4. Delete the test workspace. Confirm the containers and project network are gone and data remains.
 5. Document the tested versions, expected results and any skipped cases in the pull request. Remove secrets and personal host details from logs.
 
+### Private SSH clones
+
+On the disposable deployment, authorize only the test user's Coder public key on a private Git repository. Configure the template's `ssh_known_hosts` with verified host keys. Test each initial clone with a fresh workspace UUID.
+
+- Clone using both `git@host:team/repo.git` and `ssh://git@host:2222/team/repo.git`. Verify the requested branch and unmodified origin URL.
+- Remove the host key from the test template, then separately revoke repository access. Each case must fail before Dev Container startup, remove the incomplete checkout and omit key material from logs.
+- Restart an existing clone with a local edit and verify it survives without SSH access.
+
 ## Releases
 
 Use a full clone and run `scripts/check.sh` with Terraform, Node.js, Bash, zip and unzip. The check validates the extracted installation archive. On pull requests, GitHub Actions also builds the Linux AMD64 runner. The active main ruleset in [.github/main-ruleset.json](.github/main-ruleset.json) requires an up-to-date PR, resolved conversations and **Validate template** from GitHub Actions. Administrators can compare it with `gh api repos/{owner}/{repo}/rulesets` and fetch the individual rule by ID. Editing JSON alone does not update GitHub.

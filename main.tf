@@ -16,6 +16,12 @@ data "coder_workspace" "me" {}
 data "coder_workspace_owner" "me" {}
 data "coder_provisioner" "me" {}
 
+variable "ssh_known_hosts" {
+  type        = string
+  description = "Chaves públicas verificadas dos servidores Git SSH no formato known_hosts."
+  default     = "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+}
+
 variable "github_auth_id" {
   type        = string
   description = "ID da integração GitHub do Coder para clones privados. Vazio usa HTTPS público."
@@ -30,12 +36,12 @@ data "coder_external_auth" "github" {
 data "coder_parameter" "repository" {
   name         = "repository"
   default      = "https://example.org/owner/repo.git"
-  display_name = "Repositório Git (HTTP ou HTTPS)"
+  display_name = "Repositório Git (HTTPS, HTTP ou SSH)"
   type         = "string"
   mutable      = false
   validation {
-    regex = "^https?://[a-zA-Z0-9.-]+(:[0-9]+)?/([a-zA-Z0-9_.-]+/)+[a-zA-Z0-9_][a-zA-Z0-9_.-]*$"
-    error = "Informe uma URL Git sem credenciais e sem barra final."
+    regex = "^((https?://|ssh://([a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?)[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]+)?/|[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*:)([a-zA-Z0-9_.-]+/)+[a-zA-Z0-9_][a-zA-Z0-9_.-]*$"
+    error = "Informe uma URL Git HTTP(S) ou SSH sem senha nem barra final."
   }
 }
 
@@ -101,6 +107,7 @@ locals {
       "CODER_ENABLE_ORCA=${local.orca_enabled}",
       "REPOSITORY=${data.coder_parameter.repository.value}",
       "BRANCH=${data.coder_parameter.branch.value}",
+      "SSH_KNOWN_HOSTS=${var.ssh_known_hosts}",
       "GIT_TOKEN=${try(data.coder_external_auth.github[0].access_token, "")}",
       "AGENT_TOKEN=${coder_agent.main.token}",
       "CODER_AGENT_URL=${data.coder_workspace.me.access_url}",

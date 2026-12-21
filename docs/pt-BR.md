@@ -4,7 +4,7 @@
 
 ![O Coder inicia um auxiliar temporário que prepara o repositório e inicia o agente no Dev Container.](workspace.svg)
 
-O formulário pede a URL Git e a branch ou tag inicial opcional. Substitua o endereço de exemplo. Use HTTPS para repositórios externos. O clone fica em `<prefixo>/<UUID>/workspaces/<nome>`. O workspace reutiliza o clone e preserva edições locais. Atualize o código pelo Git no próprio ambiente.
+O formulário pede a URL Git e a branch ou tag inicial opcional. Substitua o endereço de exemplo. Use HTTPS ou SSH para repositórios externos. O clone fica em `<prefixo>/<UUID>/workspaces/<nome>`. O workspace reutiliza o clone e preserva edições locais. Atualize o código pelo Git no próprio ambiente.
 
 ## Prefixo no Arcane
 
@@ -36,7 +36,11 @@ O provisionador precisa de sh, sed e curl com acesso ao socket /var/run/docker.s
 coder templates push docker-devcontainer-host --directory template
 ```
 
-Para repositórios privados do github.com, configure a integração GitHub no Coder e acrescente ao comando acima a opção --variable github_auth_id=ID_DA_INTEGRACAO. A autenticação destina-se ao clone inicial. As operações Git posteriores dentro do workspace precisam das credenciais do desenvolvedor.
+Para SSH, cadastre a chave pública do proprietário em **Coder → Settings → SSH Keys** no provedor Git. Use `git@github.com:org/repo.git` ou `ssh://git@servidor:2222/org/repo.git`. O runner usa `coder gitssh` no clone inicial. Execute apenas projetos confiáveis, pois o agente tem acesso à chave do usuário.
+
+A variável do template `ssh_known_hosts` contém por padrão a chave Ed25519 do github.com. Para outros servidores, forneça a lista completa de chaves verificadas no formato OpenSSH, uma por linha. Para portas alternativas use `[servidor]:2222`. Chaves desconhecidas ou alteradas interrompem o clone. Operações posteriores usam a configuração SSH do próprio Dev Container.
+
+Para repositórios privados do github.com via HTTPS, configure a integração GitHub no Coder e acrescente ao comando acima a opção --variable github_auth_id=ID_DA_INTEGRACAO. A autenticação destina-se ao clone inicial. As operações Git posteriores dentro do workspace precisam das credenciais do desenvolvedor.
 
 ## Funcionamento
 
