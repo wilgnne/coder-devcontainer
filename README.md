@@ -25,7 +25,7 @@ Enter a Git URL and an optional branch or tag. The repository’s `devcontainer.
 
 ## Optional Orca workspace
 
-Enable **Orca Web + Codex** when creating a workspace from this revision. The Coder agent starts Orca 1.4.317 in the development container. Open **Parear Orca Desktop** to pair over WSS or **Orca Web** for the browser. See [setup, permissions and sandbox checks](docs/configuration.md#orca-web-and-codex). The v10 release predates this option.
+Enable **Orca Web + Codex** when creating a workspace from this revision. The Coder agent starts Orca 1.4.317 in the development container. Open **Parear Orca Desktop** to pair over WSS or **Orca Web** for the browser. See [setup, permissions and sandbox checks](docs/configuration.md#orca-web-and-codex).
 
 ## Quick start
 
@@ -37,13 +37,13 @@ Use Linux AMD64 with Docker Engine API v1.47 and access to GHCR. The provisioner
 
 For the Coder web UI, download `coder-devcontainer-<version>.zip` from the [release assets](https://github.com/wilgnne/coder-devcontainer/releases/latest) and upload it directly under **Templates → New template**. Avoid GitHub’s automatic **Source code (zip)** archive.
 
-Sign in to the GitHub and Coder CLIs. In an empty directory, download and verify the [v10 release](https://github.com/wilgnne/coder-devcontainer/releases/tag/v10).
+Sign in to the GitHub and Coder CLIs. In an empty directory, download and verify the [v11 release](https://github.com/wilgnne/coder-devcontainer/releases/tag/v11).
 
 ```sh
-gh release download v10 --repo wilgnne/coder-devcontainer --pattern 'coder-devcontainer-v10.tar.gz*'
-sha256sum -c coder-devcontainer-v10.tar.gz.sha256
+gh release download v11 --repo wilgnne/coder-devcontainer --pattern 'coder-devcontainer-v11.tar.gz*'
+sha256sum -c coder-devcontainer-v11.tar.gz.sha256
 mkdir template
-tar -xzf coder-devcontainer-v10.tar.gz -C template
+tar -xzf coder-devcontainer-v11.tar.gz -C template
 coder templates push docker-devcontainer-host --directory template
 ```
 

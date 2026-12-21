@@ -7,8 +7,7 @@ const errors = [];
 const config = parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''), errors, {allowTrailingComma:true});
 if (errors.length || !config) throw Error('devcontainer.json inválido');
 const profile = path.join(__dirname, 'seccomp.json');
-// Only opt-in starts receive this file through the Docker archive API.
-const sandbox = fs.existsSync(profile);
+const sandbox = process.env.CODER_ENABLE_ORCA === "true";
 if (sandbox && !config.dockerComposeFile) {
   const options = config.securityOpt || [];
   if (![...options, ...(config.runArgs || [])].some(arg => /seccomp[=:]/.test(arg))) {

@@ -40,4 +40,4 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --metadata-file "$RUNNER_TEMP/build.json" runner
           digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/build.json")
-          echo "Runner: `$image@$digest`" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Runner: `%s@%s`\n' "$image" "$digest" >> "$GITHUB_STEP_SUMMARY"

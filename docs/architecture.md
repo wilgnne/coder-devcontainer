@@ -123,7 +123,7 @@ During provisioning, open the Coder build log. Once connected, the agent replays
 
 | Symptom | Check |
 | --- | --- |
-| Runner image missing | Check registry connectivity on the Docker host with `docker pull ghcr.io/wilgnne/coder-devcontainer-runner:v10`. For offline hosts, preload that exact tag with Docker save/load. |
+| Runner image missing | Check registry connectivity on the Docker host with `docker pull ghcr.io/wilgnne/coder-devcontainer-runner:v11`. For offline hosts, preload that exact tag with Docker save/load. |
 | Agent offline | Check the access URL, architecture, executable `/tmp`, shell, `id` and `ln`. After an external container restart, stop and start through Coder. |
 | Wrong working directory | Check the Compose bind and `workspaceFolder`. Run `pwd -P` to resolve the agent symlink. |
 | Storage or volume conflict | Inspect the Volumes log and `docker volume inspect`. Verify the mount and back up the old location before migrating. |

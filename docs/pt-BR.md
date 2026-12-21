@@ -16,17 +16,17 @@ O estado do Terraform fixa o destino na criação. Workspaces da v5 e v6 mantêm
 
 ## Publicação
 
-A v10 usa a imagem pública `ghcr.io/wilgnne/coder-devcontainer-runner:v10` para Linux AMD64. O template consulta o Docker do host e baixa o auxiliar quando necessário. Mantenha as imagens locais de versões anteriores enquanto houver workspaces que dependam delas.
+A v11 usa a imagem pública `ghcr.io/wilgnne/coder-devcontainer-runner:v11` para Linux AMD64. O template consulta o Docker do host e baixa o auxiliar quando necessário. Mantenha as imagens locais de versões anteriores enquanto houver workspaces que dependam delas.
 
 Pela interface do Coder, baixe `coder-devcontainer-<versão>.zip` nos [arquivos da release](https://github.com/wilgnne/coder-devcontainer/releases/latest) e envie o ZIP sem extrair em **Templates → New template**. Evite o arquivo automático **Source code (zip)** do GitHub.
 
 Em uma pasta vazia, baixe e confira o pacote com a CLI do GitHub.
 
 ```sh
-gh release download v10 --repo wilgnne/coder-devcontainer --pattern 'coder-devcontainer-v10.tar.gz*'
-sha256sum -c coder-devcontainer-v10.tar.gz.sha256
+gh release download v11 --repo wilgnne/coder-devcontainer --pattern 'coder-devcontainer-v11.tar.gz*'
+sha256sum -c coder-devcontainer-v11.tar.gz.sha256
 mkdir template
-tar -xzf coder-devcontainer-v10.tar.gz -C template
+tar -xzf coder-devcontainer-v11.tar.gz -C template
 ```
 
 O provisionador precisa de sh, sed e curl com acesso ao socket /var/run/docker.sock. O servidor do Coder deve ser alcançável pela URL configurada tanto no auxiliar quanto no contêiner final. Publique pelo CLI autenticado:

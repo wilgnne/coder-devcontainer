@@ -4,6 +4,7 @@ Each numbered iteration has its own annotated Git tag and [downloadable template
 
 | Version | Change |
 | --- | --- |
+| [v11](https://github.com/wilgnne/coder-devcontainer/releases/tag/v11) | Optional Orca Web, native WSS pairing and sandboxed Codex in the development container. |
 | [v10](https://github.com/wilgnne/coder-devcontainer/releases/tag/v10) | Publish the Linux AMD64 runner to GHCR and automatically pull it on cache misses. |
 | [v9](https://github.com/wilgnne/coder-devcontainer/releases/tag/v9) | Readable names for the runner, single container and Compose replicas. UUIDs remain stable across renames. |
 | v8 | Projects choose GPU and KVM access. |

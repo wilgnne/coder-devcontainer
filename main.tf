@@ -80,7 +80,7 @@ locals {
     BindOptions = { CreateMountpoint = local.root == local.default_root }
   }
   runner = {
-    Image    = "ghcr.io/wilgnne/coder-devcontainer-runner:v10"
+    Image    = "ghcr.io/wilgnne/coder-devcontainer-runner:v11"
     Hostname = "${local.container_prefix}-runner"
     Tty      = true
     Env = [
@@ -98,6 +98,7 @@ locals {
   start = merge(local.runner, {
     Cmd = ["start"]
     Env = concat(local.runner.Env, [
+      "CODER_ENABLE_ORCA=${local.orca_enabled}",
       "REPOSITORY=${data.coder_parameter.repository.value}",
       "BRANCH=${data.coder_parameter.branch.value}",
       "GIT_TOKEN=${try(data.coder_external_auth.github[0].access_token, "")}",
@@ -125,7 +126,7 @@ resource "terraform_data" "runtime" {
 
   provisioner "local-exec" {
     command     = "sh ./invoke.sh create"
-    environment = { REQUEST = sensitive(jsonencode(local.start)), ORCA = tostring(local.orca_enabled) }
+    environment = { REQUEST = sensitive(jsonencode(local.start)) }
   }
 
   provisioner "local-exec" {
