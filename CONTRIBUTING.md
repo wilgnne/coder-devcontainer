@@ -26,6 +26,8 @@ For integration tests, use a disposable Coder deployment and dedicated Docker ho
 
 On the disposable deployment, authorize only the test user's Coder public key on a private Git repository. Use two fresh workspace UUIDs.
 
+- Exercise a real Coder build from an empty workspace. Wait for the main agent to connect after Terraform completes. Running the helper with an already registered token misses the first-build authorization race.
+- Request a nonexistent branch and verify the agent logs report the clone failure and Docker removes the runner. Stop another workspace during bootstrap and verify no runner or project container remains running.
 - Clone using both `git@host:team/repo.git` and `ssh://git@host:2222/team/repo.git`. Verify the requested branch and unmodified origin URL.
 - Check that each UUID has its own `state/known_hosts` with mode 0600. Retry a failed clone with the same UUID after rotating the test server key. SSH must reject the changed key. Verify that a fresh UUID accepts it. Confirm that access denial removes the incomplete checkout and logs omit key material.
 - Restart an existing clone with a local edit and verify it survives without SSH access.

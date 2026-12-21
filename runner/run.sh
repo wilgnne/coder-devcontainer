@@ -1,5 +1,32 @@
 #!/bin/bash
 set -euo pipefail
+# Report progress before the final Dev Container exists. Keep the credential
+# off the command line and send only fixed messages to the agent log endpoint.
+agent_log() {
+  printf 'Coder-Session-Token: %s\n' "$agent_token" |
+    curl -sS --max-time 5 -o /dev/null -w '%{http_code}' -X PATCH -H @- \
+      -H 'Content-Type: application/json' \
+      --data "{\"logs\":[{\"level\":\"$1\",\"output\":\"$2\"}]}" \
+      "${CODER_AGENT_URL%/}/api/v2/workspaceagents/me/logs"
+}
+
+phase=""
+if [[ "$1" == start && "$REPOSITORY" != http://* && "$REPOSITORY" != https://* ]]; then
+  agent_token="$AGENT_TOKEN"
+  deadline=$((SECONDS + 120))
+  while :; do
+    code=$(agent_log info "Preparando o workspace SSH." || true)
+    [[ "$code" == 2?? ]] && break
+    if (( SECONDS >= deadline )); then
+      echo "[Erro] Coder não autorizou o agente (HTTP $code)." >&2
+      exit 1
+    fi
+    sleep 2
+  done
+  phase="a preparação do armazenamento"
+  trap 'agent_log error "Falha durante $phase. Verifique a montagem e o bloqueio do workspace." >/dev/null || true' EXIT
+fi
+
 root="${WORKSPACE_STORAGE_ROOT:?}"
 if [[ "$root" == coder-workspaces ]]; then
   root=$(docker volume inspect coder-workspaces --format '{{.Mountpoint}}')
@@ -20,6 +47,16 @@ mkdir -p "$base"
 if [[ "$1" == start ]]; then
   probe=$(mktemp "$base/.write-test.XXXXXXXX")
   rm "$probe"
+fi
+# A stop/delete can arrive while the detached SSH runner holds the lock.
+if [[ "$1" == stop || "$1" == delete ]]; then
+  bootstrap=$(docker ps -q --filter "label=coder.direct.bootstrap=$WORKSPACE_ID")
+  if [[ -n "$bootstrap" ]]; then
+    # AutoRemove may have already removed a runner that just finished.
+    if ! docker stop -t 5 "$bootstrap" && docker inspect "$bootstrap" >/dev/null 2>&1; then
+      exit 1
+    fi
+  fi
 fi
 exec 9>"$base/.lock"
 flock -w 60 9
@@ -62,14 +99,21 @@ stop_failed_start() {
   if [[ -n "${tmp:-}" ]]; then rm -rf -- "$tmp"; fi
   if (( status != 0 )); then
     echo "[Erro] Provisionamento interrompido (código $status)."
+    if [[ -n "$phase" ]]; then
+      agent_log error "Falha durante $phase (código $status). Consulte state/bootstrap.log no host Docker." >/dev/null || true
+    fi
     containers | sort -u | xargs -r docker stop
   fi
   if [[ -n "$logger" ]]; then finish_log; fi
+  if (( status != 0 )) && [[ -n "$phase" ]]; then
+    cat /tmp/coder-{git,docker,devcontainer,volumes}.log > "$state/bootstrap.log"
+  fi
 }
 trap stop_failed_start EXIT
 echo "[Volumes] Armazenamento: $WORKSPACE_STORAGE_ROOT ($root)"
 agent_token="$AGENT_TOKEN"
 unset AGENT_TOKEN
+if [[ -n "$phase" ]]; then phase="o download do agente"; fi
 curl -fsSL --retry 3 "${CODER_AGENT_URL%/}/bin/coder-linux-$ARCH" -o /tmp/coder
 chmod 755 /tmp/coder
 repo_name=$(basename "${REPOSITORY%.git}")
@@ -91,6 +135,7 @@ if [[ ! -d "$repo/.git" ]]; then
   case "$REPOSITORY" in
     http://*|https://*) clone ;;
     ssh://*|*@*:*)
+      phase="o clone SSH (confira a URL, a branch, a chave do Coder e o servidor)"
       known_hosts="$state/known_hosts"
       touch "$known_hosts"
       chmod 600 "$known_hosts"
@@ -110,6 +155,10 @@ else
   echo "[Git] Reutilizando clone em $repo"
 fi
 unset GIT_TOKEN GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+if [[ -n "$phase" ]]; then
+  phase="a inicialização do Dev Container"
+  agent_log info "Checkout pronto. Iniciando o Dev Container." >/dev/null || true
+fi
 cd "$repo"
 git config --global --add safe.directory "$repo"
 echo "[Git] Revisão $(git rev-parse --short HEAD)"

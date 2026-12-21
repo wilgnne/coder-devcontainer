@@ -4,7 +4,7 @@ api() {
   curl --silent --show-error --fail-with-body --unix-socket /var/run/docker.sock "$@" 
 }
 url=http://localhost/v1.47/containers
-if [ "${1:-}" = follow ]; then
+if [ "${1:-}" = follow ] || [ "${1:-}" = detach ]; then
   id=$(cat .runner-id)
   rm .runner-id
 else
@@ -56,6 +56,11 @@ else
 fi
 trap 'api -X DELETE "$url/$id?force=true" >/dev/null' EXIT
 api -X POST "$url/$id/start"
+if [ "${1:-}" = detach ]; then
+  trap - EXIT
+  echo "O runner SSH continuará após o Terraform. Acompanhe os logs do agente no Coder."
+  exit 0
+fi
 if [ "${1:-}" = follow ]; then
   api --no-buffer "$url/$id/logs?stdout=true&stderr=true&follow=true"
 fi

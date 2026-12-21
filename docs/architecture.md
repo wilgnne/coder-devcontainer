@@ -39,6 +39,11 @@ sequenceDiagram
     D->>D: Pull versioned image from GHCR
   end
   D->>R: Start helper with Docker socket
+  opt SSH repository
+    C->>C: Complete Terraform and register agent
+    R->>C: Wait for an authenticated agent log write
+  end
+  R->>C: Fetch agent binary
   alt New checkout
     R->>S: Clone Git repository
   else Existing checkout
@@ -49,14 +54,13 @@ sequenceDiagram
   R->>D: devcontainer up
   D->>W: Start project and mount checkout
   R->>W: Run project hooks
-  R->>C: Fetch agent binary
   R->>W: Copy agent and logs
   R->>W: Launch agent as remoteUser
   par Agent connection
     W->>C: Authenticate and publish logs
   and Runner cleanup
     R-->>D: Exit
-    C->>D: Remove helper
+    D->>D: Remove helper
   end
 ```
 
@@ -66,7 +70,7 @@ sequenceDiagram
 2. Git clones into a temporary directory and moves the checkout into place. Later starts reuse the working tree, including uncommitted changes. Pull updates yourself.
 3. The runner reads `.devcontainer/devcontainer.json` or `.devcontainer.json` as JSONC, prepares volume mappings and runs `devcontainer up`.
 4. It assigns Docker names, checks mounts and runs lifecycle commands through `devcontainer run-user-commands`. Editor attachment hooks are skipped.
-5. It copies the agent into the development container and launches it as the resolved remote user. The provisioner removes the runner. No nested daemon is required.
+5. It copies the agent into the development container and launches it as the resolved remote user. Docker auto-removes SSH runners. For HTTP(S), the provisioner waits for the runner and removes it. No nested daemon is required.
 
 | Operation | What changes |
 | --- | --- |
@@ -76,7 +80,7 @@ sequenceDiagram
 | Delete | Removes project containers and Compose networks. Retains files and volumes for manual recovery or cleanup. |
 | Rebuild | Create a new workspace from a committed revision. It gets a new UUID and separate data. |
 
-For owner `alex` and workspace `demo`, a single container is `coder-alex-demo`. A Compose database is `coder-alex-demo-db-1`. The helper is `coder-alex-demo-runner`. Compose project names and storage use the workspace UUID. Avoid host port conflicts and explicit global container names.
+For owner `alex` and workspace `demo`, a single container is `coder-alex-demo`. A Compose database is `coder-alex-demo-db-1`. The synchronous helper is `coder-alex-demo-runner`. SSH startup uses `coder-<UUID>-bootstrap-runner`. Compose project names and storage use the workspace UUID. Avoid host port conflicts and explicit global container names.
 
 ## What stays running
 
@@ -98,7 +102,11 @@ flowchart TB
 
 ## Logs
 
-If the agent never connects, start with the build log. After startup, use the source tabs to inspect one part of the build. The startup script separately checks the working directory, user and available devices.
+For SSH URLs, Terraform starts the runner and returns so Coder can register the agent token. The runner waits up to two minutes for an authenticated log write before invoking Git. A successful Terraform build only confirms that the runner started. Wait for the agent to connect. Stop and delete cancel any pending SSH runner before acquiring the workspace lock.
+
+Check the agent logs for SSH progress and failures. While the runner is active, administrators can inspect `docker logs coder-<UUID>-bootstrap-runner`. After a failure in the clone or Dev Container setup, the last filtered diagnostic log is available under `<storage-root>/<UUID>/state/bootstrap.log`. Treat it as private workspace data. HTTP(S) startup still reports failures in the build log.
+
+After startup, use the source tabs to inspect one part of the build. The startup script separately checks the working directory, user and available devices.
 
 ```mermaid
 flowchart TB
