@@ -70,6 +70,8 @@ trap stop_failed_start EXIT
 echo "[Volumes] Armazenamento: $WORKSPACE_STORAGE_ROOT ($root)"
 agent_token="$AGENT_TOKEN"
 unset AGENT_TOKEN
+curl -fsSL --retry 3 "${CODER_AGENT_URL%/}/bin/coder-linux-$ARCH" -o /tmp/coder
+chmod 755 /tmp/coder
 repo_name=$(basename "${REPOSITORY%.git}")
 [[ "$repo_name" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._-]*$ ]] || exit 2
 mkdir -p "$base/workspaces"
@@ -83,7 +85,22 @@ if [[ ! -d "$repo/.git" ]]; then
     export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$GIT_TOKEN" | base64 -w0)"
   fi
   echo "[Git] Clonando em $repo"
-  GIT_TERMINAL_PROMPT=0 git clone --progress "${args[@]}" -- "$REPOSITORY" "$tmp/repo"
+  clone() {
+    GIT_TERMINAL_PROMPT=0 git clone --progress "${args[@]}" -- "$REPOSITORY" "$tmp/repo"
+  }
+  case "$REPOSITORY" in
+    http://*|https://*) clone ;;
+    ssh://*|*@*:*)
+      printf '%s\n' "$SSH_KNOWN_HOSTS" > /tmp/coder-known-hosts
+      CODER_AGENT_TOKEN="$agent_token" GIT_SSH_VARIANT=ssh \
+        GIT_SSH_COMMAND="/tmp/coder gitssh -- -oBatchMode=yes -oStrictHostKeyChecking=yes -oUserKnownHostsFile=/tmp/coder-known-hosts" \
+        clone || {
+          echo "[Git] Verifique ssh_known_hosts e o acesso da chave SSH do Coder ao repositório." >&2
+          exit 1
+        }
+      ;;
+    *) echo "[Git] URL não suportada." >&2; exit 1 ;;
+  esac
   touch "$state/new-clone"
   mv -T "$tmp/repo" "$repo"
   echo "[Git] Clone concluído."
@@ -141,8 +158,6 @@ node /opt/coder/volumes.cjs "$state" "${workspace_ids[@]}"
 echo "[Dev Containers] devcontainer run-user-commands"
 devcontainer run-user-commands --workspace-folder "$repo" --container-id "$cid" \
   --config "$config" --override-config "$state/override.json" --skip-post-attach
-curl -fsSL --retry 3 "${CODER_AGENT_URL%/}/bin/coder-linux-$ARCH" -o /tmp/coder
-chmod 755 /tmp/coder
 docker cp /tmp/coder "$cid:/tmp/coder-direct"
 docker exec --user "$user" "$cid" ln -sfn "$folder" /tmp/coder-workspace
 echo "[Docker] Dev Container ${cid:0:12} pronto. Usuário $user, pasta $folder."

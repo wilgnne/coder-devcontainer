@@ -34,6 +34,8 @@ let previous = "";
 const input = readline.createInterface({input: process.stdin, crlfDelay: Infinity});
 input.on("line", raw => {
   let line = stripVTControlCharacters(raw).trim().replace(/[\x00-\x1f]/g, " ");
+  // coder gitssh prints the owner's public key on SSH failures.
+  if (/\b(?:ssh-(?:rsa|ed25519)|ecdsa-sha2-\S+)\s+[A-Za-z0-9+/]{32}/.test(line)) return;
   if (!line || line === previous) return;
   previous = line;
   const source = sourceFor(line);
