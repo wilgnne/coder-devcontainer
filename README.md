@@ -37,13 +37,14 @@ Use Linux AMD64 with Docker Engine API v1.47 and access to GHCR. The provisioner
 
 For the Coder web UI, download `coder-devcontainer-<version>.zip` from the [release assets](https://github.com/wilgnne/coder-devcontainer/releases/latest) and upload it directly under **Templates → New template**. Avoid GitHub’s automatic **Source code (zip)** archive.
 
-Sign in to the GitHub and Coder CLIs. In an empty directory, download and verify the [v11 release](https://github.com/wilgnne/coder-devcontainer/releases/tag/v11).
+Sign in to the GitHub and Coder CLIs. In an empty directory, download and verify the latest release.
 
 ```sh
-gh release download v11 --repo wilgnne/coder-devcontainer --pattern 'coder-devcontainer-v11.tar.gz*'
-sha256sum -c coder-devcontainer-v11.tar.gz.sha256
-mkdir template
-tar -xzf coder-devcontainer-v11.tar.gz -C template
+repo=wilgnne/coder-devcontainer
+version=$(gh release view --repo "$repo" --json tagName -q .tagName)
+gh release download "$version" --repo "$repo" --pattern "coder-devcontainer-$version.zip*"
+sha256sum -c "coder-devcontainer-$version.zip.sha256"
+unzip -q "coder-devcontainer-$version.zip" -d template
 coder templates push docker-devcontainer-host --directory template
 ```
 

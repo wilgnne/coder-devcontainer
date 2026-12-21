@@ -17,3 +17,8 @@ for f in orca/runtime/*.sh; do bash -n "$f" || exit 1; done
 ```
 
 Se adicionar arquivos necessários ao template, confira se `scripts/package.sh` os inclui. Mudanças em `runner/` exigem testar uma imagem construída com a revisão alterada. Informe quais testes não conseguiu executar.
+
+## Publicação
+
+- Leia [CONTRIBUTING.md](CONTRIBUTING.md#releases). Use clone completo, rode `scripts/check.sh` e abra PR para a main. Não crie tags nem altere versões manualmente.
+- Cada merge publica automaticamente. Faça merge apenas com autorização e CI verde. Acompanhe o workflow Template até o fim e informe tag, URL, SHA-256 do ZIP e digest da imagem. Em falhas, siga a recuperação documentada.

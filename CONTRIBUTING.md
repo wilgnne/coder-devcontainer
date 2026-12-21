@@ -22,17 +22,18 @@ For integration tests, use a disposable Coder deployment and dedicated Docker ho
 4. Delete the test workspace. Confirm the containers and project network are gone and data remains.
 5. Document the tested versions, expected results and any skipped cases in the pull request. Remove secrets and personal host details from logs.
 
-## Publishing the runner
+## Releases
 
-Changes to runner files or the workflow on main publish the main tag and a commit-specific tag. Manual runs are also available. For a release, update the numbered image tag in main.tf and the installation guides, then push the matching Git tag (for example, v11). Wait for the publish workflow and verify anonymous pulls before distributing the template. Keep release tags immutable. The host caches each version by tag.
+Use a full clone and run `scripts/check.sh` with Terraform, Node.js, Bash, zip and unzip. The check validates the extracted installation archive. On pull requests, GitHub Actions also builds the Linux AMD64 runner. The active main ruleset in [.github/main-ruleset.json](.github/main-ruleset.json) requires an up-to-date PR, resolved conversations and **Validate template** from GitHub Actions. Administrators can compare it with `gh api repos/{owner}/{repo}/rulesets` and fetch the individual rule by ID. Editing JSON alone does not update GitHub.
 
-## Packaging the Coder template
+Each merge or squash into main publishes one numbered release. Use a descriptive PR title for the generated notes. Do not push version tags manually. `scripts/version.sh` counts first-parent commits after v12. On a feature branch this is only an estimate. The source checkout keeps its development image. Only the staged installation archive receives the release image tag.
 
-Keep the public README free of YAML front matter. Generate the release archive from a clean checkout so Coder receives the display name, icon, description and tags from `docs/coder-frontmatter.yaml`.
+The Template workflow uses the built-in token to publish the runner to GHCR under the version, sha-<commit> and main tags. Keep the package public and grant this repository write access. The workflow checks anonymous access before publishing a GitHub Release with the installation ZIP and its SHA-256 file. Use the installation instructions in [README.md](README.md) to verify downloads.
 
-```sh
-./scripts/package.sh > coder-devcontainer.tar.gz
-./scripts/package.sh zip > coder-devcontainer.zip
-```
+### Operator recovery
 
-Extract this archive before running `coder templates push` to include the template metadata.
+1. Find the push with `gh run list --workflow release.yml --branch main --event push` and check `gh run view RUN_ID --log-failed`. Redact credentials before sharing logs.
+2. For transient errors use `gh run rerun RUN_ID --failed` and `gh run watch RUN_ID --exit-status`. For the current main commit, `gh workflow run release.yml --ref main` also works. A published release is skipped. A retry reuses its versioned image after checking the revision and replaces draft assets.
+3. Check `gh release view VERSION --json assets,tagName,url` and pull the numbered runner anonymously. For a defective release, revert via PR to publish a new version. Never rewrite tags. Existing workspaces can keep the previous template and cached runner.
+
+For local packaging, run `scripts/package.sh zip > /tmp/template.zip` or `scripts/package.sh > /tmp/template.tar.gz` from a clean checkout. The script adds Coder metadata from `docs/coder-frontmatter.yaml`. Extract before using the CLI.
