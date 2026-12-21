@@ -1,10 +1,22 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import http from 'node:http';
 import { basename, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { pairingURL } from './orca-web-pair.mjs';
 
+async function requestMobileOffer() {
+  const { stdout } = await promisify(execFile)('/usr/local/bin/orca-web',
+    ['cli', 'pair', '--mobile', '--address', '127.0.0.1', '--environment', 'local', '--json'],
+    { timeout: 15000 });
+  const { ok, result } = JSON.parse(stdout);
+  if (!ok || !result?.available || result.scope !== 'mobile') throw new Error('Mobile pairing unavailable');
+  return JSON.parse(Buffer.from(new URL(result.pairingUrl).searchParams.get('code'), 'base64url'));
+}
+
 export function createGateway({
+  mobileOffer = requestMobileOffer,
   backendPort = 6771,
   logPath,
   privatePairing = false,
@@ -14,7 +26,7 @@ export function createGateway({
   const desktopPage = () => readFileSync(new URL('./orca-web-desktop.html', import.meta.url), 'utf8')
     .replace('__ORCA_SERVER_NAME_HTML__', () => serverName.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'))
     .replace('__ORCA_AGENT_NAME_JSON__', JSON.stringify(basename(resolve(projectRoot))).replaceAll('<', '\\u003c'));
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const requestedPath = req.url?.split('?')[0];
     // Existing Coder app registrations prepend their configured /__orca/desktop base path.
     let path = requestedPath;
@@ -60,6 +72,14 @@ export function createGateway({
         return;
       }
       try {
+        if (req.headers['x-orca-client'] === 'mobile') {
+          if (req.method === 'HEAD') return res.writeHead(200).end();
+          const offer = await mobileOffer();
+          if (offer.scope !== 'mobile' || !offer.deviceToken) throw new Error('Invalid mobile offer');
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(offer));
+          return;
+        }
         // Use a fixed loopback origin here. Only the page constructs the public
         // endpoint from the public URL field after receiving the native offer.
         const url = new URL(pairingURL('http://127.0.0.1', logPath));
