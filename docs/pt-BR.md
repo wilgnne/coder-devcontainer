@@ -38,7 +38,7 @@ coder templates push docker-devcontainer-host --directory template
 
 Para SSH, cadastre a chave pública do proprietário em **Coder → Settings → SSH Keys** no provedor Git. Use `git@github.com:org/repo.git` ou `ssh://git@servidor:2222/org/repo.git`. O runner usa `coder gitssh` no clone inicial. Execute apenas projetos confiáveis, pois o agente tem acesso à chave do usuário.
 
-A variável do template `ssh_known_hosts` contém por padrão a chave Ed25519 do github.com. Para outros servidores, forneça a lista completa de chaves verificadas no formato OpenSSH, uma por linha. Para portas alternativas use `[servidor]:2222`. Chaves desconhecidas ou alteradas interrompem o clone. Operações posteriores usam a configuração SSH do próprio Dev Container.
+O runner usa `StrictHostKeyChecking=accept-new`. A primeira conexão confia na chave apresentada pelo servidor e pode sofrer interceptação. Cada workspace registra as chaves por servidor e porta em `<prefixo>/<UUID>/state/known_hosts`. Se a chave mudar, o SSH bloqueará a conexão. Confirme a nova impressão digital por um canal independente antes de remover a entrada antiga. Clones existentes são reutilizados e o Dev Container usa sua própria configuração SSH. Ao atualizar, remova a variável antiga `ssh_known_hosts` se estiver configurada.
 
 Para repositórios privados do github.com via HTTPS, configure a integração GitHub no Coder e acrescente ao comando acima a opção --variable github_auth_id=ID_DA_INTEGRACAO. A autenticação destina-se ao clone inicial. As operações Git posteriores dentro do workspace precisam das credenciais do desenvolvedor.
 
