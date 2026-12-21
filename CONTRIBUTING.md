@@ -32,6 +32,7 @@ Keep the public README free of YAML front matter. Generate the release archive f
 
 ```sh
 ./scripts/package.sh > coder-devcontainer.tar.gz
+./scripts/package.sh zip > coder-devcontainer.zip
 ```
 
 Extract this archive before running `coder templates push` to include the template metadata.
