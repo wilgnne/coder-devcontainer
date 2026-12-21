@@ -143,6 +143,7 @@ resource "terraform_data" "runtime" {
 resource "coder_script" "startup" {
   agent_id     = coder_agent.main.id
   display_name = "Inicialização do Dev Container"
+  icon         = "/icon/terminal.svg"
   run_on_start = true
   timeout      = 30
   script       = <<-SCRIPT
@@ -167,12 +168,25 @@ resource "coder_script" "startup" {
 resource "coder_script" "provision" {
   agent_id = coder_agent.main.id
   for_each = {
-    git          = "Git"
-    devcontainer = "Dev Containers"
-    docker       = "Docker"
-    volumes      = "Volumes"
+    git = {
+      display_name = "Git"
+      icon         = "/icon/git.svg"
+    }
+    devcontainer = {
+      display_name = "Dev Containers"
+      icon         = "/icon/devcontainers.svg"
+    }
+    docker = {
+      display_name = "Docker"
+      icon         = "/icon/docker.png"
+    }
+    volumes = {
+      display_name = "Volumes"
+      icon         = "/icon/database.svg"
+    }
   }
-  display_name = each.value
+  display_name = each.value.display_name
+  icon         = each.value.icon
   run_on_start = true
   timeout      = 60
   script       = "cat /tmp/coder-${each.key}.log"
