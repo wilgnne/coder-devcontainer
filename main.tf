@@ -87,6 +87,7 @@ locals {
     Env = [
       "CONTAINER_PREFIX=${local.container_prefix}",
       "WORKSPACE_ID=${data.coder_workspace.me.id}",
+      "WORKSPACE_NAME=${data.coder_workspace.me.name}",
       "WORKSPACE_STORAGE_ROOT=${local.root}"
     ]
     HostConfig = {

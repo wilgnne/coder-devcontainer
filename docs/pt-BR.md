@@ -13,7 +13,7 @@ O template cria um Dev Container diretamente no Docker do host. O runner tempor�
 | Começar um projeto local | Deixe vazio | Deixe vazio para usar `main` ou indique uma branch |
 | Clonar um projeto | Informe a URL HTTP(S) ou SSH | Deixe vazio para usar a branch padrão ou indique uma branch ou tag |
 
-O projeto local começa em `workspaces/project`, sem remoto e sem commits. A pasta do clone usa o nome do repositório sem o sufixo `.git`. O repositório, a branch inicial e a opção **Orca Web + Codex** ficam definidos na criação.
+O projeto local começa em `workspaces/<nome-do-workspace>`, sem remoto e sem commits. A pasta do clone usa o nome do repositório sem o sufixo `.git`. O repositório, a branch inicial e a opção **Orca Web + Codex** ficam definidos na criação.
 
 O runner procura primeiro `.devcontainer/devcontainer.json` e depois `.devcontainer.json`. Se ambos estiverem ausentes na criação do projeto, ele grava `.devcontainer/devcontainer.json` com a imagem `mcr.microsoft.com/devcontainers/base:ubuntu26.04` e o usuário `vscode`. Revise o arquivo antes de incluí-lo em um commit. Uma configuração existente inválida interrompe a inicialização.
 

@@ -113,9 +113,21 @@ phase="o download do agente"
 curl -fsSL --retry 3 "${CODER_AGENT_URL%/}/bin/coder-linux-$ARCH" -o /tmp/coder
 chmod 755 /tmp/coder
 phase="a preparação do repositório"
-repo_name=project
-if [[ -n "$REPOSITORY" ]]; then repo_name=$(basename "${REPOSITORY%.git}"); fi
+if [[ -n "$REPOSITORY" ]]; then
+  repo_name=$(basename "${REPOSITORY%.git}")
+elif [[ -f "$state/local-project-name" ]]; then
+  # Keep the original path across workspace renames.
+  repo_name=$(<"$state/local-project-name")
+elif [[ -d "$base/workspaces/project/.git" ]]; then
+  repo_name=project
+else
+  repo_name=$WORKSPACE_NAME
+fi
 [[ "$repo_name" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._-]*$ ]] || exit 2
+if [[ -z "$REPOSITORY" && ! -f "$state/local-project-name" ]]; then
+  echo "$repo_name" > "$state/local-project-name.tmp"
+  mv "$state/local-project-name.tmp" "$state/local-project-name"
+fi
 mkdir -p "$base/workspaces"
 repo="$base/workspaces/$repo_name"
 known_hosts="$state/known_hosts"
