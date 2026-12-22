@@ -18,7 +18,9 @@
 
 ![Coder starts a temporary runner on the Docker host. The runner prepares a persistent checkout and starts the Coder agent inside the project's Dev Container.](docs/workspace.svg)
 
-Enter a Git URL and an optional branch or tag. The repository’s `devcontainer.json` defines the development environment. Once the agent starts, the runner exits. Your checkout and service data survive workspace restarts.
+Enter a Git URL and an optional branch or tag to clone a repository. Leave `repository` empty to initialize a local Git repository in `workspaces/project` without a remote. The initial branch defaults to `main` for local projects.
+
+On first setup, if neither `.devcontainer/devcontainer.json` nor `.devcontainer.json` exists, the runner writes a basic Ubuntu Dev Container to `.devcontainer/devcontainer.json` without committing it. Once the agent starts, the runner exits. Your checkout and service data survive workspace restarts.
 
 > [!WARNING]
 > Use a dedicated Docker host with trusted users and repositories. Project hooks can control Docker and access other workspace data. Read the [security model](SECURITY.md) before installing.

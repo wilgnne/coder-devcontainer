@@ -4,6 +4,10 @@
 
 These diagrams show earlier designs and alternatives considered during development. For installation, follow the [current architecture](architecture.md) and [storage guide](storage.md).
 
+## Current design
+
+The [current runner](../runner/run.sh) uses the host Docker daemon and persistent storage keyed by workspace UUID. A workspace can begin with a clone or a local Git repository. The runner supplies an Ubuntu configuration on first setup when needed. Startup runs independently after Terraform launches the runner, so it can authenticate and send [agent logs](architecture.md#logs) before the development container is ready.
+
 ## Original setup · Docker inside the workspace
 
 Arcane managed Coder and PostgreSQL through Compose. Docker stored separate home and daemon volumes for each outer workspace. Running a Dev Container inside that workspace put its image layers and service data inside the nested daemon's volume.
