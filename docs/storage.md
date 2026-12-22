@@ -45,7 +45,7 @@ Set `DOCKER_GID` in the Compose environment. Optionally set `WORKSPACE_STORAGE_R
 └── state/                     Generated configuration and CLI results
 ```
 
-For a new project without a URL, `<repository>` is `project`. A clone uses the repository basename. A new workspace with the same display name gets a different UUID. Reusing a name will not recover a local repository. Back up unpublished work, including untracked files, before migration.
+For a new project without a URL, `<repository>` uses the initial workspace name. Renaming the workspace keeps the original directory. Existing local projects in `project` keep that directory. A clone uses the repository basename. A new workspace with the same display name gets a different UUID. Reusing a name will not recover a local repository. Back up unpublished work, including untracked files, before migration.
 
 The private `state/` directory may contain SSH host keys in `known_hosts`, generated overrides and a filtered `bootstrap.log` from a failed start. A previous failure log can survive a successful restart. Check its modification time. If Orca is enabled, protect the profile inside the Git metadata when backing up the project.
 

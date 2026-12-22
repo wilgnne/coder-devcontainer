@@ -8,7 +8,7 @@ All three workspace parameters are fixed at creation. The following behavior req
 
 | Parameter | Default | Effect |
 | --- | --- | --- |
-| `repository` | Empty | Initialize Git in `workspaces/project` without a remote, or supply an HTTP(S) or SSH URL to clone. |
+| `repository` | Empty | Initialize Git in `workspaces/<workspace-name>` without a remote, or supply an HTTP(S) or SSH URL to clone. |
 | `branch` | Empty | Use the remote default branch for clones or `main` for local projects. A clone accepts a branch or tag. A new repository needs a valid branch name. |
 | `orca` | `false` | Install [Orca Web and Codex](#orca-web-and-codex) when enabled. |
 
