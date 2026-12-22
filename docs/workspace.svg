@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="320" viewBox="0 0 900 320" role="img" aria-labelledby="title desc">
-  <title id="title">From a Git URL to a Coder workspace</title>
-  <desc id="desc">Coder launches a temporary runner on the Docker host. The runner uses the repository configuration to start the development container and optional services. Code and named volumes persist on disk.</desc>
+  <title id="title">From a new or existing project to a Coder workspace</title>
+  <desc id="desc">Coder launches a temporary runner on the Docker host. The runner uses the existing or generated configuration to start the development container and optional services. Code and named volumes persist on disk.</desc>
   <defs>
     <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#26344d"/></pattern>
     <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3 0 6Z" fill="#9baeca"/></marker>
@@ -26,13 +26,13 @@
   <g transform="translate(48 87)">
     <text class="label" style="fill:#8fc1ff">01 / REQUEST</text>
     <text y="34" class="title">Coder</text>
-    <text y="64" class="body">Git URL + branch</text>
+    <text y="64" class="body">Optional Git URL</text>
     <text y="87" class="body">Terraform template</text>
   </g>
   <g transform="translate(320 87)">
     <text class="label" style="fill:#ceb4ff">02 / TEMPORARY</text>
     <text y="34" class="title">Runner</text>
-    <text y="64" class="body">Clone or reuse checkout</text>
+    <text y="64" class="body">Clone, initialize or reuse</text>
     <text y="87" class="body">Dev Containers CLI</text>
   </g>
   <g transform="translate(616 87)">

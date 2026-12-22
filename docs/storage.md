@@ -4,7 +4,7 @@
 
 ## How the root is selected
 
-For a new workspace, Terraform records the root once. Every start then uses the recorded location. A custom path must already exist. A missing or invalid custom mount fails the start.
+For a new workspace, Terraform records the root once. Every start then uses the recorded location. A custom path must already exist. Use a dedicated absolute path with at least two components. The [validator](../storage.sh) rejects paths under `/var/lib/docker`, the bare `/tank` directory and relative path segments. A missing or invalid custom mount fails the start.
 
 ```mermaid
 flowchart TD
@@ -40,10 +40,14 @@ Set `DOCKER_GID` in the Compose environment. Optionally set `WORKSPACE_STORAGE_R
 
 ```text
 <root>/<workspace-uuid>/
-├── workspaces/<repository>/   Git checkout
+├── workspaces/<repository>/   Git working tree
 ├── volumes/<volume-key>/      Persistent local volume data
 └── state/                     Generated configuration and CLI results
 ```
+
+For a new project without a URL, `<repository>` is `project`. A clone uses the repository basename. A new workspace with the same display name gets a different UUID. Reusing a name will not recover a local repository. Back up unpublished work, including untracked files, before migration.
+
+The private `state/` directory may contain SSH host keys in `known_hosts`, generated overrides and a filtered `bootstrap.log` from a failed start. A previous failure log can survive a successful restart. Check its modification time. If Orca is enabled, protect the profile inside the Git metadata when backing up the project.
 
 The template maps ordinary Compose named volumes and named Dev Container mounts through Docker's local bind driver. Services sharing a volume key share its directory. External volumes, custom drivers, existing driver options, bind mounts and tmpfs keep their own semantics. Images, build caches and anonymous volumes use Docker storage.
 

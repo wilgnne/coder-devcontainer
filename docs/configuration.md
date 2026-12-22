@@ -2,6 +2,32 @@
 
 # Configuration
 
+## Choose a project
+
+All three workspace parameters are fixed at creation. The following behavior requires a runner built from the same revision as the template.
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `repository` | Empty | Initialize Git in `workspaces/project` without a remote, or supply an HTTP(S) or SSH URL to clone. |
+| `branch` | Empty | Use the remote default branch for clones or `main` for local projects. A clone accepts a branch or tag. A new repository needs a valid branch name. |
+| `orca` | `false` | Install [Orca Web and Codex](#orca-web-and-codex) when enabled. |
+
+For a local project, leave the Git URL blank in Coder. For a clone, use a URL such as `https://github.com/owner/project.git` without embedded credentials or a trailing slash. The checkout directory uses the final URL component without its `.git` suffix.
+
+The runner checks `.devcontainer/devcontainer.json` first, then `.devcontainer.json`. During initial setup only, if both are absent, it writes the following file to `.devcontainer/devcontainer.json`.
+
+```json
+{
+  "name": "Ubuntu",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu26.04",
+  "remoteUser": "vscode"
+}
+```
+
+The runner leaves this file uncommitted. Review it before adding it to Git. Existing configurations are parsed as JSONC. Invalid configuration stops startup. On later starts the runner reuses the working tree, so restore a removed configuration before restarting. Local projects have no initial commit. Create one before publishing to a remote.
+
+Use trusted projects on a dedicated Docker host. Hooks can run in the runner with Docker socket access. Review the [security model](../SECURITY.md) before granting access.
+
 ## Private repositories
 
 For SSH, register the workspace owner's public key from **Coder → Settings → SSH Keys** with the Git provider. Use `git@github.com:owner/repo.git` or `ssh://git@git.example.org:2222/team/repo.git`. The runner uses Coder's `gitssh` for the initial clone. No GitHub integration is required for SSH. Only run trusted projects since the agent can obtain the owner's Git key.
@@ -12,9 +38,11 @@ For private GitHub repositories over HTTPS, configure GitHub external authentica
 
 ## Runner distribution
 
-[GitHub Actions](../.github/workflows/runner.yml) publishes the [runner image](https://github.com/wilgnne/coder-devcontainer/pkgs/container/coder-devcontainer-runner) to GHCR. Each template release selects a numbered tag. The provisioner checks the host daemon before creating the helper, including on stop and delete. A missing image is fetched through the Docker Engine API. No Docker CLI or registry login is needed inside Coder.
+[GitHub Actions](../.github/workflows/release.yml) publishes the [runner image](https://github.com/wilgnne/coder-devcontainer/pkgs/container/coder-devcontainer-runner) to GHCR. Each template release selects a numbered tag. The provisioner checks the host daemon before creating the helper, including on stop and delete. A missing image is fetched through the Docker Engine API. No Docker CLI or registry login is needed inside Coder.
 
-Keep older local images while upgrading workspaces from v9 or earlier. Terraform can still use the old image during cleanup.
+Use the [release ZIP](../README.md#2-publish-the-template) for installation. The release workflow sets the runner image in the packaged template. Keep older images available for stop and delete operations recorded in Terraform state.
+
+Packaging a development checkout alone leaves its image reference unchanged. To exercise runner changes, build `runner/` under a unique tag on a dedicated test host and point a test copy of `main.tf` at that image. Follow the [disposable deployment procedure](../CONTRIBUTING.md) and keep the current workspace running.
 
 ## Example with a database
 
@@ -51,11 +79,11 @@ volumes:
   pgdata: {}
 ```
 
-Supply the password to Compose before configuration is resolved. An interactive shell variable on the host is not automatically forwarded to the runner. Keep secrets out of Git. Connect to `db:5432` from the app. The database needs no host port.
+Supply the password before the runner resolves Compose, for example through a protected project environment file prepared during staging. An interactive shell variable on the host is not automatically forwarded to the runner. Keep secrets out of Git. Connect to `db:5432` from the app. The database needs no host port.
 
 ## GPU and KVM
 
-The template adds no device requests since v8. Include only the hardware the project needs. For an image or Dockerfile, add the following property to the JSON.
+The template leaves device requests to the project. Include only the hardware the project needs. For an image or Dockerfile, add the following property to the JSON.
 
 ```json
 { "runArgs": ["--gpus=all", "--device=/dev/kvm:/dev/kvm:rw"] }
@@ -67,7 +95,7 @@ For Compose, add `gpus: all` and/or `devices: ["/dev/kvm:/dev/kvm:rw"]` to the r
 
 <img src="orca.png" alt="Orca ADE" width="48">
 
-Package this checkout with `scripts/package.sh zip > template.zip` and upload the archive to Coder. Choose `orca=true` at creation. Existing workspaces default to false. This option is immutable because it changes the container security profile at creation. Keep existing environments until you have migrated any uncommitted work.
+Choose `orca=true` at creation. Existing workspaces default to false. This option is immutable because it changes the container security profile at creation. Keep existing environments until you have migrated any uncommitted work.
 
 The deployment needs public Coder apps and wildcard HTTPS with WebSocket upgrades. Use a trusted Debian or Ubuntu Dev Container with Bash, Git, APT, root or passwordless sudo, and a writable Git checkout. The installer downloads checksum-pinned Orca 1.4.317 and the full Codex CLI 0.179.0 package when Codex is absent. A preinstalled Codex takes precedence. The profile under `.git/coder-orca-web/profile` is private to the workspace user. Deleting its checkout removes the profile. Treat backups as credentials.
 
@@ -80,6 +108,6 @@ The deployment needs public Coder apps and wildcard HTTPS with WebSocket upgrade
 
 Use **Abrir Orca** to open the pairing confirmation in Orca Mobile. Use **Parear Orca Desktop** to connect Orca Desktop. Keep pairing links out of logs. In a trusted workspace terminal, use `orca-web cli account add --agent codex` for managed sign-in. Desktop accounts stay on their own host. For standalone CLI use `codex login --device-auth`. No account is bundled.
 
-The v11 runner includes a seccomp policy. It applies this policy only to the project container or selected Compose development service. Existing project seccomp declarations take priority and can still block sandboxing. The policy adapts [Moby's default profile](https://github.com/moby/profiles/blob/8c7b0d245fcc96dcb12ded02e1c2a976933cda90/seccomp/default.json) under [Apache 2.0](../orca/LICENSE.moby). It also permits clone, unshare, mount, umount2 and pivot_root for bubblewrap. This increases kernel exposure. The template grants no extra capabilities, leaves seccomp filtering enabled and requires a host that allows unprivileged user namespaces. A host LSM or outer Docker policy may still restrict them.
+The runner includes a seccomp policy. It applies this policy only to the project container or selected Compose development service. Existing project seccomp declarations take priority and can still block sandboxing. The policy adapts [Moby's default profile](https://github.com/moby/profiles/blob/8c7b0d245fcc96dcb12ded02e1c2a976933cda90/seccomp/default.json) under [Apache 2.0](../orca/LICENSE.moby). It also permits clone, unshare, mount, umount2 and pivot_root for bubblewrap. This increases kernel exposure. The template grants no extra capabilities, leaves seccomp filtering enabled and requires a host that allows unprivileged user namespaces. A host LSM or outer Docker policy may still restrict them.
 
 Run `orca-web status` and `codex sandbox -- sh -c 'id; grep ^Seccomp /proc/self/status'` in the development container. For a read-only agent check, use `codex exec --sandbox read-only "Run hostname and pwd"`. Run gateway tests with `node --test orca/runtime/orca-web-gateway.test.mjs` from this repository.

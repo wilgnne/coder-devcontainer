@@ -23,19 +23,20 @@ variable "github_auth_id" {
 }
 
 data "coder_external_auth" "github" {
-  count = var.github_auth_id == "" ? 0 : 1
+  count = var.github_auth_id == "" || data.coder_parameter.repository.value == "" ? 0 : 1
   id    = var.github_auth_id
 }
 
 data "coder_parameter" "repository" {
   name         = "repository"
-  default      = "https://example.org/owner/repo.git"
-  display_name = "Repositório Git (HTTPS, HTTP ou SSH)"
+  default      = ""
+  display_name = "Repositório Git (opcional)"
+  description  = "Informe uma URL HTTP(S) ou SSH ou deixe vazio para iniciar um projeto Git local sem remoto."
   type         = "string"
   mutable      = false
   validation {
-    regex = "^((https?://|ssh://([a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?)[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]+)?/|[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*:)([a-zA-Z0-9_.-]+/)+[a-zA-Z0-9_][a-zA-Z0-9_.-]*$"
-    error = "Informe uma URL Git HTTP(S) ou SSH sem senha nem barra final."
+    regex = "^(((https?://|ssh://([a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?)[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]+)?/|[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*:)([a-zA-Z0-9_.-]+/)+[a-zA-Z0-9_][a-zA-Z0-9_.-]*)?$"
+    error = "Informe uma URL Git HTTP(S) ou SSH sem senha nem barra final ou deixe vazio."
   }
 }
 
@@ -96,13 +97,12 @@ locals {
     }
   }
   # The server registers agent credentials only after Terraform returns.
-  ssh_clone = !startswith(data.coder_parameter.repository.value, "http://") && !startswith(data.coder_parameter.repository.value, "https://")
   start = merge(local.runner, {
-    Hostname = local.ssh_clone ? "coder-${data.coder_workspace.me.id}-bootstrap-runner" : local.runner.Hostname
+    Hostname = "coder-${data.coder_workspace.me.id}-bootstrap-runner"
     HostConfig = merge(local.runner.HostConfig, {
-      AutoRemove = local.ssh_clone
+      AutoRemove = true
     })
-    Labels = local.ssh_clone ? { "coder.direct.bootstrap" = data.coder_workspace.me.id } : {}
+    Labels = { "coder.direct.bootstrap" = data.coder_workspace.me.id }
     Cmd    = ["start"]
     Env = concat(local.runner.Env, [
       "CODER_ENABLE_ORCA=${local.orca_enabled}",
@@ -137,7 +137,7 @@ resource "terraform_data" "runtime" {
   }
 
   provisioner "local-exec" {
-    command = local.ssh_clone ? "sh ./invoke.sh detach" : "sh ./invoke.sh follow"
+    command = "sh ./invoke.sh detach"
   }
 
   provisioner "local-exec" {
@@ -170,31 +170,4 @@ resource "coder_script" "startup" {
       nvidia-smi --query-gpu=name,driver_version --format=csv,noheader || echo 'Falha no diagnóstico NVIDIA' >&2
     fi
   SCRIPT
-}
-
-resource "coder_script" "provision" {
-  agent_id = coder_agent.main.id
-  for_each = {
-    git = {
-      display_name = "Git"
-      icon         = "/icon/git.svg"
-    }
-    devcontainer = {
-      display_name = "Dev Containers"
-      icon         = "/icon/devcontainers.svg"
-    }
-    docker = {
-      display_name = "Docker"
-      icon         = "/icon/docker.png"
-    }
-    volumes = {
-      display_name = "Volumes"
-      icon         = "/icon/database.svg"
-    }
-  }
-  display_name = each.value.display_name
-  icon         = each.value.icon
-  run_on_start = true
-  timeout      = 60
-  script       = "cat /tmp/coder-${each.key}.log"
 }

@@ -1,6 +1,6 @@
 ---
 display_name: Docker Dev Containers (Host)
-description: Launch a repository's Dev Container on the host Docker daemon with persistent workspace storage.
+description: Clone a repository or start a local Git project with persistent storage. Use the project Dev Container or the Ubuntu default.
 icon: /icon/docker.png
 tags: [docker, devcontainer, gpu, kvm]
 ---

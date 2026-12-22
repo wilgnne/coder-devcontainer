@@ -10,12 +10,11 @@ agent_log() {
       "${CODER_AGENT_URL%/}/api/v2/workspaceagents/me/logs"
 }
 
-phase=""
-if [[ "$1" == start && "$REPOSITORY" != http://* && "$REPOSITORY" != https://* ]]; then
+if [[ "$1" == start ]]; then
   agent_token="$AGENT_TOKEN"
   deadline=$((SECONDS + 120))
   while :; do
-    code=$(agent_log info "Preparando o workspace SSH." || true)
+    code=$(agent_log info "Preparando o workspace." || true)
     [[ "$code" == 2?? ]] && break
     if (( SECONDS >= deadline )); then
       echo "[Erro] Coder não autorizou o agente (HTTP $code)." >&2
@@ -48,7 +47,7 @@ if [[ "$1" == start ]]; then
   probe=$(mktemp "$base/.write-test.XXXXXXXX")
   rm "$probe"
 fi
-# A stop/delete can arrive while the detached SSH runner holds the lock.
+# A stop/delete can arrive while the detached runner holds the lock.
 if [[ "$1" == stop || "$1" == delete ]]; then
   bootstrap=$(docker ps -q --filter "label=coder.direct.bootstrap=$WORKSPACE_ID")
   if [[ -n "$bootstrap" ]]; then
@@ -99,24 +98,23 @@ stop_failed_start() {
   if [[ -n "${tmp:-}" ]]; then rm -rf -- "$tmp"; fi
   if (( status != 0 )); then
     echo "[Erro] Provisionamento interrompido (código $status)."
-    if [[ -n "$phase" ]]; then
-      agent_log error "Falha durante $phase (código $status). Consulte state/bootstrap.log no host Docker." >/dev/null || true
-    fi
+    agent_log error "Falha durante $phase (código $status). Consulte state/bootstrap.log no host Docker." >/dev/null || true
     containers | sort -u | xargs -r docker stop
   fi
   if [[ -n "$logger" ]]; then finish_log; fi
-  if (( status != 0 )) && [[ -n "$phase" ]]; then
+  if (( status != 0 )); then
     cat /tmp/coder-{git,docker,devcontainer,volumes}.log > "$state/bootstrap.log"
   fi
 }
 trap stop_failed_start EXIT
 echo "[Volumes] Armazenamento: $WORKSPACE_STORAGE_ROOT ($root)"
-agent_token="$AGENT_TOKEN"
 unset AGENT_TOKEN
-if [[ -n "$phase" ]]; then phase="o download do agente"; fi
+phase="o download do agente"
 curl -fsSL --retry 3 "${CODER_AGENT_URL%/}/bin/coder-linux-$ARCH" -o /tmp/coder
 chmod 755 /tmp/coder
-repo_name=$(basename "${REPOSITORY%.git}")
+phase="a preparação do repositório"
+repo_name=project
+if [[ -n "$REPOSITORY" ]]; then repo_name=$(basename "${REPOSITORY%.git}"); fi
 [[ "$repo_name" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._-]*$ ]] || exit 2
 mkdir -p "$base/workspaces"
 repo="$base/workspaces/$repo_name"
@@ -129,11 +127,12 @@ if [[ ! -d "$repo/.git" ]]; then
     export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
     export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$GIT_TOKEN" | base64 -w0)"
   fi
-  echo "[Git] Clonando em $repo"
   clone() {
+    echo "[Git] Clonando em $repo"
     GIT_TERMINAL_PROMPT=0 git clone --progress "${args[@]}" -- "$REPOSITORY" "$tmp/repo"
   }
   case "$REPOSITORY" in
+    "") git init --initial-branch="${BRANCH:-main}" "$tmp/repo" ;;
     http://*|https://*) clone ;;
     ssh://*|*@*:*)
       phase="o clone SSH (confira a URL, a branch, a chave do Coder e o servidor)"
@@ -148,20 +147,37 @@ if [[ ! -d "$repo/.git" ]]; then
       ;;
     *) echo "[Git] URL não suportada." >&2; exit 1 ;;
   esac
+  # Generate only on first checkout so restarts preserve local edits and deletions.
+  dir="$tmp/repo/.devcontainer"
+  if [[ ! -f "$dir/devcontainer.json" && ! -e "$tmp/repo/.devcontainer.json" ]]; then
+    [[ ! -L "$dir" && ! -L "$dir/devcontainer.json" && ! -L "$tmp/repo/.devcontainer.json" ]] || {
+      echo "Não foi possível criar a configuração sobre um link simbólico." >&2
+      exit 1
+    }
+    mkdir -p "$dir"
+    cat > "$dir/devcontainer.json" <<'JSON'
+{
+  "name": "Ubuntu",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu26.04",
+  "remoteUser": "vscode"
+}
+JSON
+  fi
   touch "$state/new-clone"
   mv -T "$tmp/repo" "$repo"
-  echo "[Git] Clone concluído."
+  echo "[Git] Repositório pronto."
 else
-  echo "[Git] Reutilizando clone em $repo"
+  echo "[Git] Reutilizando repositório em $repo"
 fi
 unset GIT_TOKEN GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
-if [[ -n "$phase" ]]; then
-  phase="a inicialização do Dev Container"
-  agent_log info "Checkout pronto. Iniciando o Dev Container." >/dev/null || true
-fi
+phase="a inicialização do Dev Container"
 cd "$repo"
 git config --global --add safe.directory "$repo"
-echo "[Git] Revisão $(git rev-parse --short HEAD)"
+if revision=$(git rev-parse --verify --quiet --short HEAD); then
+  echo "[Git] Revisão $revision"
+else
+  echo "[Git] Repositório sem commits."
+fi
 echo "[Docker] Servidor $(docker version --format '{{.Server.Version}}')"
 export BUILDKIT_PROGRESS=plain COMPOSE_PROGRESS=plain
 config="$repo/.devcontainer/devcontainer.json"
@@ -211,7 +227,7 @@ devcontainer run-user-commands --workspace-folder "$repo" --container-id "$cid" 
   --config "$config" --override-config "$state/override.json" --skip-post-attach
 # Reapply the host trust learned at clone time even when only the container
 # was recreated. Run as remoteUser and keep the private state directory outside.
-if [[ -n "$phase" && -s "$known_hosts" ]]; then
+if [[ -s "$known_hosts" ]]; then
   phase="a configuração do known_hosts do usuário"
   docker exec -i --user "$user" "$cid" sh -eu -c '
     umask 077
@@ -234,8 +250,8 @@ if [[ -n "$phase" && -s "$known_hosts" ]]; then
       printf "%s\n" "$entry" >> "$file"
     done
   ' < "$known_hosts"
-  phase="a inicialização do agente"
 fi
+phase="a inicialização do agente"
 docker cp /tmp/coder "$cid:/tmp/coder-direct"
 docker exec --user "$user" "$cid" ln -sfn "$folder" /tmp/coder-workspace
 echo "[Docker] Dev Container ${cid:0:12} pronto. Usuário $user, pasta $folder."

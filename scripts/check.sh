@@ -6,7 +6,7 @@ sh -n storage.sh
 sh -n scripts/package.sh
 for file in runner/*.cjs; do node --check "$file"; done
 for file in runner/*.sh orca/runtime/*.sh scripts/*.sh; do bash -n "$file"; done
-node --test orca/runtime/*.test.mjs
+node --test runner/*.test.mjs orca/runtime/*.test.mjs
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 export RUNNER_IMAGE="ghcr.io/wilgnne/coder-devcontainer-runner:$(scripts/version.sh)"
