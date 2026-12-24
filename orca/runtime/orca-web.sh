@@ -84,6 +84,9 @@ case "${1:-status}" in
     child=$!
     cleanup() {
       kill -TERM "$child" "$gateway" 2>/dev/null || true
+      # Hold service.lock until the supervisor has released the profile.
+      wait "$child" 2>/dev/null || true
+      wait "$gateway" 2>/dev/null || true
       rm -f "$state/service.pid"
     }
     trap cleanup EXIT
@@ -91,11 +94,14 @@ case "${1:-status}" in
     wait -n "$child" "$gateway"
     ;;
   stop)
+    exec 8>"$state/start.lock"
+    flock -w 15 8 || exit 1
     if running && [[ -f "$state/service.pid" ]]; then
       pid=$(cat "$state/service.pid")
       [[ "$pid" =~ ^[0-9]+$ ]] || exit 1
-      kill -TERM -- "-$pid"
-      for ((attempt=0; attempt<50; attempt++)); do
+      [[ "$pid" -gt 1 && /proc/$pid/fd/9 -ef "$state/service.lock" ]] || exit 1
+      kill -TERM "$pid"
+      for ((attempt=0; attempt<150; attempt++)); do
         if ! running; then
           echo 'Orca Web is stopped.'
           exit 0
