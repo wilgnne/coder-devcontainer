@@ -41,7 +41,7 @@ case "${1:-status}" in
       echo 'Orca Web is already running on port 6770.'
       exit 0
     fi
-    [[ -x /opt/orca-web/AppRun ]] || {
+    [[ -x /opt/orca-web/resources/bin/orca-ide ]] || {
       echo 'Orca is not installed. Rebuild the devcontainer.' >&2; exit 1;
     }
     # A detached session survives the end of the devcontainer lifecycle hook.
@@ -67,6 +67,10 @@ case "${1:-status}" in
     # A terminal launched by another Orca inherits its routing and identity.
     # This server must have its own profile and must not attach to that runtime.
     select_profile
+    if ! /opt/orca-web/resources/bin/orca-ide serve --help | grep -F -- "--supervise" >/dev/null; then
+      echo "Installed Orca lacks serve --supervise support." >&2
+      exit 1
+    fi
     node "$(dirname "$script")/orca-web-lock.mjs" "$state/profile"
     export LIBGL_ALWAYS_SOFTWARE=1
     # Local projects only: use Orca's bundled Node runtime rather than nested SSH.
@@ -74,8 +78,8 @@ case "${1:-status}" in
     cd "$project"
     ORCA_WEB_SERVER_NAME="$server_name" node "$(dirname "$script")/orca-web-gateway.mjs" 9>&- &
     gateway=$!
-    dbus-run-session -- /opt/orca-web/AppRun --no-sandbox \
-      "--user-data-dir=$state/profile" serve --port "$backend_port" --bind 127.0.0.1 \
+    # The gateway survives native orcad update handoffs and retries.
+    /opt/orca-web/resources/bin/orca-ide serve --supervise --port "$backend_port" --bind 127.0.0.1 \
       --no-pairing --project-root "$project" --json 9>&- &
     child=$!
     cleanup() {

@@ -99,6 +99,10 @@ Choose `orca=true` at creation. Existing workspaces default to false. This optio
 
 The deployment needs public Coder apps and wildcard HTTPS with WebSocket upgrades. Use a trusted Debian or Ubuntu Dev Container with Bash, Git, APT, root or passwordless sudo, and a writable Git checkout. The installer downloads checksum-pinned Orca 1.4.317 and the full Codex CLI 0.179.0 package when Codex is absent. A preinstalled Codex takes precedence. The profile under `.git/coder-orca-web/profile` is private to the workspace user. Deleting its checkout removes the profile. Treat backups as credentials.
 
+The pinned Linux package includes the [official Orca supervisor](https://github.com/stablyai/orca/tree/v1.4.317/src/cli/runtime/serve/updates). The agent runs its CLI as the workspace user with `serve --supervise` and the terminal daemon. Desktop can request an orcad update over the paired connection. Allow outbound HTTPS and free space in the persistent profile for staging. The installed base stays pinned. Orca selects the active runtime on restart.
+
+For an existing Orca-enabled workspace, save work and update to a template version containing these scripts at the next planned Coder restart. Editing the checkout alone leaves the old process running. Keep the same checkout and private profile. Check `orca-web status`, reconnect Desktop to the existing host and check for updates there. Expect a brief disconnect during activation. If the backend stays unavailable, check disk space, network access and terminal daemon startup locally. Repeated failures can stop the supervisor. Preserve the profile and avoid forcing restarts or sharing private logs.
+
 | App | Loopback port | Access |
 | --- | --- | --- |
 | Orca Web | 6770 | Public gateway with native Orca authentication |
