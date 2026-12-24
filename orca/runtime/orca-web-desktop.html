@@ -76,7 +76,10 @@ const qr = document.getElementById('qr');
 const web = document.getElementById('web');
 const publicURL = document.getElementById('public-url');
 const submit = document.getElementById('submit');
+let loading = false;
 async function load() {
+  if (loading) return;
+  loading = true; publicURL.readOnly = true;
   web.hidden = true; web.removeAttribute('href');
   reload.disabled = true; submit.disabled = true; copy.disabled = true; field.value = ''; qr.hidden = true; qr.replaceChildren();
   status.textContent = 'Carregando link de acesso…';
@@ -111,7 +114,7 @@ async function load() {
     status.textContent = 'Link pronto para parear.';
   } catch {
     status.textContent = direct ? 'Não foi possível abrir o Orca. Tente novamente pelo Coder.' : 'Não foi possível carregar o pareamento. Verifique o servidor e clique em Atualizar.';
-  } finally { reload.disabled = false; submit.disabled = false; }
+  } finally { loading = false; publicURL.readOnly = false; reload.disabled = false; submit.disabled = false; }
 }
 copy.addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(field.value); status.textContent = 'URL copiada.'; }

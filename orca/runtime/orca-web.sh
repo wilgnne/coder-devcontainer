@@ -32,8 +32,7 @@ select_profile() {
 
 case "${1:-status}" in
   start)
-    # Serialize lifecycle hooks so a concurrent start cannot truncate the log
-    # containing the running server's pairing offer.
+    # Serialize lifecycle hooks.
     exec 8>"$state/start.lock"
     flock 8
     if running; then
@@ -49,7 +48,7 @@ case "${1:-status}" in
     setsid --fork bash "$script" run </dev/null >"$state/server.log" 2>&1 8>&-
     for ((attempt=0; attempt<90; attempt++)); do
       if running && curl -fs --max-time 1 "http://127.0.0.1:$backend_port/" -o /dev/null && \
-          curl -fs --max-time 1 "http://127.0.0.1:6772/__orca/pairing" -o /dev/null; then
+          curl -fs --max-time 1 "http://127.0.0.1:6772/" -o /dev/null; then
         bash "$script" cli host name --name "$server_name" --json >/dev/null
         bash "$script" cli repo add --path "$project" --json >/dev/null
         echo 'Orca Web ready on port 6770. Open its Coder app for pairing.'
@@ -57,7 +56,7 @@ case "${1:-status}" in
       fi
       sleep 1
     done
-    echo "Orca Web did not become ready. Inspect $state/server.log locally (contains pairing credentials)." >&2
+    echo "Orca Web did not become ready. Inspect $state/server.log locally." >&2
     exit 1
     ;;
   run)
@@ -77,7 +76,7 @@ case "${1:-status}" in
     gateway=$!
     dbus-run-session -- /opt/orca-web/AppRun --no-sandbox \
       "--user-data-dir=$state/profile" serve --port "$backend_port" --bind 127.0.0.1 \
-      --pairing-address 127.0.0.1 --project-root "$project" --json 9>&- &
+      --no-pairing --project-root "$project" --json 9>&- &
     child=$!
     cleanup() {
       kill -TERM "$child" "$gateway" 2>/dev/null || true
@@ -107,7 +106,7 @@ case "${1:-status}" in
     ;;
   status)
     if running; then
-      curl -fsS --max-time 3 "http://127.0.0.1:6772/__orca/pairing" -o /dev/null
+      curl -fsS --max-time 3 "http://127.0.0.1:6772/" -o /dev/null
       curl -fsS --max-time 3 "http://127.0.0.1:$backend_port/" -o /dev/null
       echo 'Orca Web is running on port 6770.'
     else
@@ -120,6 +119,10 @@ case "${1:-status}" in
   cli)
     shift
     select_profile
+    # Native pair reuses pending offers. Leave the pair mobile UI command alone.
+    if [[ ${1:-} == pair && ${2:-} != mobile && " $* " != *" --rotate "* ]]; then
+      set -- "$@" --rotate
+    fi
     exec /opt/orca-web/resources/bin/orca-ide "$@"
     ;;
   *) echo "Usage: bash $script {start|stop|status|pair HTTPS_APP_URL|cli COMMAND...}" >&2; exit 2 ;;
