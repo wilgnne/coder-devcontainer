@@ -88,6 +88,7 @@ locals {
       "CONTAINER_PREFIX=${local.container_prefix}",
       "WORKSPACE_ID=${data.coder_workspace.me.id}",
       "WORKSPACE_NAME=${data.coder_workspace.me.name}",
+      "CODER_ENABLE_ORCA=${local.orca_enabled}",
       "WORKSPACE_STORAGE_ROOT=${local.root}"
     ]
     HostConfig = {
@@ -106,7 +107,6 @@ locals {
     Labels = { "coder.direct.bootstrap" = data.coder_workspace.me.id }
     Cmd    = ["start"]
     Env = concat(local.runner.Env, [
-      "CODER_ENABLE_ORCA=${local.orca_enabled}",
       "REPOSITORY=${data.coder_parameter.repository.value}",
       "BRANCH=${data.coder_parameter.branch.value}",
       "GIT_TOKEN=${try(data.coder_external_auth.github[0].access_token, "")}",

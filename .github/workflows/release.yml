@@ -28,7 +28,9 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - run: scripts/check.sh
       - if: github.event_name == 'pull_request'
-        run: docker build --platform linux/amd64 runner
+        run: |
+          docker build --platform linux/amd64 -t runner-test runner
+          docker run --rm --network none --entrypoint node -v "$PWD/runner/stop-orca.test.mjs:/opt/coder/stop-orca.test.mjs:ro" runner-test --test /opt/coder/stop-orca.test.mjs
 
   release:
     needs: validate

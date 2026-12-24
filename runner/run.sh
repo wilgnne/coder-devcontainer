@@ -72,6 +72,9 @@ case "$1" in
   stop|delete)
     ids=$(containers | sort -u)
     if [[ -n "$ids" ]]; then
+      if [[ "${CODER_ENABLE_ORCA:-}" == true && -s "$state/result.json" ]]; then
+        node /opt/coder/stop-orca.cjs "$state/result.json"
+      fi
       # Docker returns only hexadecimal IDs.
       docker stop $ids
       if [[ "$1" == delete ]]; then docker rm $ids; fi
