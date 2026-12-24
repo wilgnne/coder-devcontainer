@@ -31,7 +31,7 @@ async function fixture(t, { privatePairing = true, mobileOffer, unavailable, run
   });
   gateway.listen(0, '127.0.0.1'); await once(gateway, 'listening');
   t.after(() => { gateway.closeAllConnections(); gateway.close(); backend.closeAllConnections(); backend.close(); });
-  return { base: `http://127.0.0.1:${gateway.address().port}` };
+  return { backend, base: `http://127.0.0.1:${gateway.address().port}` };
 }
 
 test('public gateway never serves the pairing API or private page, including encoded paths', async t => {
@@ -298,4 +298,17 @@ test('native requests rotate locally and reject malformed CLI responses', async 
     assert.equal(args.includes('--mobile'), scope === 'mobile');
     assert.equal(args[args.indexOf('--environment') + 1], 'local');
   }
+});
+
+test('public gateway reconnects after a backend update or failed restart', async t => {
+  const { backend, base } = await fixture(t, { privatePairing: false });
+  const port = backend.address().port;
+  assert.equal((await fetch(base)).status, 200);
+  backend.closeAllConnections();
+  await new Promise(resolve => backend.close(resolve));
+  assert.equal((await fetch(base)).status, 502);
+  assert.equal((await fetch(base + '/__orca/pairing')).status, 404);
+  backend.listen(port, '127.0.0.1');
+  await once(backend, 'listening');
+  assert.equal((await fetch(base)).headers.get('x-backend'), 'orca');
 });

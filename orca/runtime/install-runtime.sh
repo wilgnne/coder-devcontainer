@@ -24,10 +24,10 @@ resolve_package() {
   return 1
 }
 
-if [[ ! -f /opt/orca-web/.coder-dependencies-apt-v2 ]]; then
+if [[ ! -f /opt/orca-web/.coder-dependencies-apt-v3 ]]; then
   export DEBIAN_FRONTEND=noninteractive
   apt-get update
-  packages=(openssl bash ca-certificates curl dbus dbus-user-session nodejs procps util-linux xvfb
+  packages=(openssl bash tar gzip ca-certificates curl dbus dbus-user-session nodejs procps util-linux xvfb
     libpango-1.0-0 libcairo2 libnss3 libgbm1 libdrm2 libxkbcommon0
     libx11-xcb1 libxcb-dri3-0 libxcomposite1 libxdamage1 libxfixes3
     libxrandr2 libxrender1 libxss1 libxtst6)
@@ -43,10 +43,10 @@ if [[ ! -f /opt/orca-web/.coder-dependencies-apt-v2 ]]; then
   done
   apt-get install -y --no-install-recommends "${packages[@]}"
   mkdir -p /opt/orca-web
-  touch /opt/orca-web/.coder-dependencies-apt-v2
+  touch /opt/orca-web/.coder-dependencies-apt-v3
 fi
 
-if [[ ! -x /opt/orca-web/AppRun || ! -f /opt/orca-web/orca-web-version ]] || \
+if [[ ! -x /opt/orca-web/resources/bin/orca-ide || ! -x /opt/orca-web/resources/bin/orca-terminal-host || ! -f /opt/orca-web/orca-web-version ]] || \
     [[ $(cat /opt/orca-web/orca-web-version) != "$version" ]]; then
   bash ./install-orca.sh "$version" /opt/orca-web
 fi
