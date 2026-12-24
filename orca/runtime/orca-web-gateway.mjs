@@ -1,24 +1,13 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import http from 'node:http';
 import { basename, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { pairingURL } from './orca-web-pair.mjs';
-
-async function requestMobileOffer() {
-  const { stdout } = await promisify(execFile)('/usr/local/bin/orca-web',
-    ['cli', 'pair', '--mobile', '--address', '127.0.0.1', '--environment', 'local', '--json'],
-    { timeout: 15000 });
-  const { ok, result } = JSON.parse(stdout);
-  if (!ok || !result?.available || result.scope !== 'mobile') throw new Error('Mobile pairing unavailable');
-  return JSON.parse(Buffer.from(new URL(result.pairingUrl).searchParams.get('code'), 'base64url'));
-}
+import { requestOffer } from './orca-web-pair.mjs';
 
 export function createGateway({
-  mobileOffer = requestMobileOffer,
+  mobileOffer = () => requestOffer('mobile'),
   backendPort = 6771,
-  logPath,
+  runtimeOffer = () => requestOffer('runtime'),
   privatePairing = false,
   projectRoot = process.env.ORCA_WEB_PROJECT_ROOT || process.cwd(),
   serverName = process.env.ORCA_WEB_SERVER_NAME || basename(resolve(projectRoot)),
@@ -71,22 +60,15 @@ export function createGateway({
         res.end(req.method === 'HEAD' ? undefined : body);
         return;
       }
+      if (req.method === 'HEAD') return res.writeHead(200).end();
       try {
-        if (req.headers['x-orca-client'] === 'mobile') {
-          if (req.method === 'HEAD') return res.writeHead(200).end();
-          const offer = await mobileOffer();
-          if (offer.scope !== 'mobile' || !offer.deviceToken) throw new Error('Invalid mobile offer');
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify(offer));
-          return;
+        const mobile = req.headers['x-orca-client'] === 'mobile';
+        const offer = await (mobile ? mobileOffer() : runtimeOffer());
+        if ((offer.scope ?? 'runtime') !== (mobile ? 'mobile' : 'runtime') || !offer.deviceToken) {
+          throw new Error('Invalid offer');
         }
-        // Use a fixed loopback origin here. Only the page constructs the public
-        // endpoint from the public URL field after receiving the native offer.
-        const url = new URL(pairingURL('http://127.0.0.1', logPath));
-        const code = new URLSearchParams(url.hash.slice(1)).get('pairing');
-        const offer = Buffer.from(code, 'base64url');
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(req.method === 'HEAD' ? undefined : offer);
+        res.end(JSON.stringify(offer));
       } catch {
         res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end('Orca pairing is not available.');

@@ -111,3 +111,9 @@ Use **Abrir Orca** to open the pairing confirmation in Orca Mobile. Use **Parear
 The runner includes a seccomp policy. It applies this policy only to the project container or selected Compose development service. Existing project seccomp declarations take priority and can still block sandboxing. The policy adapts [Moby's default profile](https://github.com/moby/profiles/blob/8c7b0d245fcc96dcb12ded02e1c2a976933cda90/seccomp/default.json) under [Apache 2.0](../orca/LICENSE.moby). It also permits clone, unshare, mount, umount2 and pivot_root for bubblewrap. This increases kernel exposure. The template grants no extra capabilities, leaves seccomp filtering enabled and requires a host that allows unprivileged user namespaces. A host LSM or outer Docker policy may still restrict them.
 
 Run `orca-web status` and `codex sandbox -- sh -c 'id; grep ^Seccomp /proc/self/status'` in the development container. For a read-only agent check, use `codex exec --sandbox read-only "Run hostname and pwd"`. Run gateway tests with `node --test orca/runtime/orca-web-gateway.test.mjs` from this repository.
+
+### Refreshing Orca invitations
+
+For Blueprint, run `orca-web cli pair --address <host> --environment local --rotate --json` for every request. Read `result.pairingUrl` privately and never log or cache the response. The updated wrapper adds `--rotate` automatically to `cli pair`. Use the explicit flag on older installations of the wrapper with Orca v1.4.317.
+
+Opening or reloading the pairing page, **Gerar link de acesso**, **Atualizar** and `orca-web pair HTTPS_APP_URL` each request a new single-use invitation. Desktop and Web share one invitation. Only the most recently issued pending invitation in the same scope remains valid, including across tabs and concurrent CLI calls. Mobile uses a separate scope. Already paired clients stay paired. Existing workspaces need the updated runtime scripts for the page changes.
